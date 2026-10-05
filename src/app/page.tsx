@@ -1,261 +1,230 @@
 import Link from 'next/link'
-import {
-  ArrowRight,
-  BellRing,
-  Building2,
-  ClipboardCheck,
-  FileText,
-  HardHat,
-  PackageCheck,
-  ShieldCheck,
-  UsersRound,
-} from 'lucide-react'
+import { Sofia_Sans, Sofia_Sans_Condensed } from 'next/font/google'
+import { Mail } from 'lucide-react'
+import { PurchaseOrder } from '@/components/landing/purchase-order'
 import styles from './landing.module.css'
 
-const stageNav = ['01 capture', '02 assign', '03 prove', '04 pay']
+const sofia = Sofia_Sans({ subsets: ['latin'], variable: '--font-entry', display: 'swap' })
+const sofiaCondensed = Sofia_Sans_Condensed({ subsets: ['latin'], variable: '--font-form', display: 'swap' })
 
-const stages = [
+const steps = [
   {
-    number: '1.0',
-    label: 'Capture · first call',
-    title: 'Start with the lead, not a spreadsheet.',
-    body: 'Put the contact, site, budget, scope notes, and next follow-up in one pipeline before the job turns into another tab in someone’s browser.',
-    facts: ['Lead record', 'Contact details', 'Budget notes'],
-    icon: UsersRound,
+    title: 'Log the lead',
+    body: 'Contact, site address, scope notes, budget, and the next follow-up date go into one pipeline instead of a notebook.',
   },
   {
-    number: '2.0',
-    label: 'Assign · job setup',
-    title: 'Turn accepted work into a job packet.',
-    body: 'Move the bid into a project with tasks, files, milestones, team ownership, and the early documents the office will need later.',
-    facts: ['Project tasks', 'Shared files', 'Milestones'],
-    icon: ClipboardCheck,
+    title: 'Set up the job',
+    body: 'When the bid is accepted, turn it into a project with tasks, milestones, files, and an owner for each piece of work.',
   },
   {
-    number: '3.0',
-    label: 'Prove · vendor work',
-    title: 'Give vendors a place to see their work.',
-    body: 'Assign subcontractors, attach contracts, collect progress updates, and keep vendor communication connected to the job instead of buried in texts.',
-    facts: ['Vendor portal', 'Contracts', 'Progress updates'],
-    icon: HardHat,
+    title: 'Coordinate your subs',
+    body: 'Assign subs and suppliers to tasks, attach their contracts, and collect their updates in the vendor portal.',
   },
   {
-    number: '4.0',
-    label: 'Pay · closeout',
-    title: 'Keep purchase orders and payments attached.',
-    body: 'Track supplier pricing, purchase orders, task payments, contract payments, generated documents, and closeout records without hunting across folders.',
-    facts: ['Purchase orders', 'Payments', 'Closeout docs'],
-    icon: PackageCheck,
+    title: 'Pay and close out',
+    body: 'Approve task payments, track purchase orders, and keep lien releases and closeout documents on the job.',
   },
 ]
 
-const math = [
-  ['4', 'operating stages from lead to payment.'],
-  ['1', 'vendor portal for assigned work, contracts, and updates.'],
-  ['0', 'placeholder customer counts or compliance claims on this page.'],
+const trail = [
+  {
+    doc: 'Contracts',
+    inBuildFlo: 'Attached to the vendor and the job, with milestones the sub can see.',
+    instead: 'A PDF in someone’s inbox',
+  },
+  {
+    doc: 'Purchase orders',
+    inBuildFlo: 'Issued to a supplier, priced line by line, and tracked until delivery.',
+    instead: 'A carbon book in the truck',
+  },
+  {
+    doc: 'Change orders',
+    inBuildFlo: 'Revised, noted, and signed off, with a history of every version.',
+    instead: 'A text that says “ok go ahead”',
+  },
+  {
+    doc: 'Lien releases',
+    inBuildFlo: 'Generated from templates and filed against the payment they cover.',
+    instead: 'A folder you hope is complete',
+  },
+  {
+    doc: 'Progress reports',
+    inBuildFlo: 'Written from the job’s tasks, files, and updates, ready to send the client.',
+    instead: 'An evening of copying photos into email',
+  },
 ]
 
-const plans = [
-  {
-    name: 'Trial',
-    price: '$0',
-    description: 'Explore the workflow, create sample jobs, and see how vendor records connect to project work.',
-    action: 'Start free',
-    href: '/register',
-    features: ['Lead and project workspace', 'Vendor records', 'Document and task examples'],
-  },
-  {
-    name: 'Team',
-    price: 'Draft',
-    description: 'Use once pricing, limits, and onboarding scope are confirmed. Keep this honest until the offer is final.',
-    action: 'View demo',
-    href: '/login',
-    features: ['Vendor portal workflow', 'Purchase orders and payments', 'Client-facing project view'],
-  },
+const onVendorCopy = [
+  'The tasks assigned to them, with due dates',
+  'Their contracts and milestones',
+  'A place to post updates on their work',
+  'Payment status on their own work',
+]
+
+const blockedFromVendors = [
+  'Job budgets and margins',
+  'Other vendors’ pricing and ratings',
+  'Internal notes and comments',
+  'Your clients and sales pipeline',
+]
+
+const onClientCopy = [
+  'Where the job stands, task by task',
+  'Shared files and site photos',
+  'Who is on the team',
 ]
 
 export default function HomePage() {
+  const header = (
+    <header className={styles.companyBlock}>
+      <Link href="/" className={styles.brand}>
+        BuildFlo
+        <span>Construction CRM for contractors and their subs</span>
+      </Link>
+      <nav className={styles.navLinks} aria-label="Primary navigation">
+        <Link href="#how-it-works">How it works</Link>
+        <Link href="#vendor-copy">For your subs</Link>
+        <Link href="#client-copy">For your clients</Link>
+        <Link href="/login" className={styles.signIn}>Sign in</Link>
+      </nav>
+    </header>
+  )
+
   return (
-    <main className={styles.page}>
-      <header className={styles.nav}>
-        <Link href="/" className={styles.brand} aria-label="BuildFlo home">
-          <span className={styles.brandIcon}>
-            <Building2 aria-hidden="true" />
-          </span>
-          <span>BuildFlo</span>
-        </Link>
-        <nav className={styles.navLinks} aria-label="Primary navigation">
-          <Link href="#method">Method</Link>
-          <Link href="#math">Math</Link>
-          <Link href="#plans">Plans</Link>
-        </nav>
-        <div className={styles.navActions}>
-          <Link href="/login">Sign in</Link>
-          <Link href="/register" className={styles.navButton}>Start free</Link>
-        </div>
-      </header>
+    <main className={`${styles.page} ${sofia.variable} ${sofiaCondensed.variable}`}>
+      <div className={styles.hero}>
+        <PurchaseOrder header={header} />
+      </div>
 
-      <section className={styles.hero}>
-        <div className={styles.stageRail} aria-label="BuildFlo workflow stages">
-          {stageNav.map((stage) => (
-            <span key={stage}>{stage}</span>
-          ))}
-        </div>
-
-        <div className={styles.heroGrid}>
-          <div>
-            <p className={styles.kicker}>
-              <ShieldCheck aria-hidden="true" />
-              Construction CRM with vendor coordination built in
-            </p>
-            <h1>Every job, vendor, document, and payment in order.</h1>
-            <p className={styles.heroText}>
-              BuildFlo walks contractors from lead intake to project work, vendor updates,
-              purchase orders, and closeout records — one stage at a time.
-            </p>
-            <div className={styles.heroActions}>
-              <Link href="/register" className={styles.primaryButton}>
-                Start the workflow <ArrowRight aria-hidden="true" />
-              </Link>
-              <Link href="#method" className={styles.textLink}>See the four stages</Link>
-            </div>
-          </div>
-
-          <aside className={styles.timerCard} aria-label="BuildFlo workflow preview">
-            <p>BuildFlo · today</p>
-            <strong>Brightline Electric uploaded progress photos.</strong>
-            <span>
-              Next: approve task payment, attach PO, notify the project manager.
-            </span>
-          </aside>
-        </div>
-      </section>
-
-      <section id="method" className={styles.method}>
-        <div className={styles.sectionIntro}>
-          <h2>Four stages, from first call to final record.</h2>
-          <p>
-            The same operating loop every job. BuildFlo keeps the timeline, the vendor
-            record, and the paperwork together so your team does not have to remember where everything lives.
-          </p>
-        </div>
-
-        <ol className={styles.steps}>
-          {stages.map((stage) => (
-            <li key={stage.number} className={styles.step}>
-              <div className={styles.stepNumber}>{stage.number}</div>
-              <article className={styles.stepCard}>
-                <div className={styles.stepCopy}>
-                  <p>{stage.label}</p>
-                  <h3>{stage.title}</h3>
-                  <span>{stage.body}</span>
-                </div>
-                <div className={styles.stepPanel}>
-                  <stage.icon aria-hidden="true" />
-                  {stage.facts.map((fact) => (
-                    <small key={fact}>{fact}</small>
-                  ))}
-                </div>
-              </article>
+      <section id="how-it-works" className={`${styles.section} ${styles.white}`}>
+        <p className={styles.sheetNo}>
+          <span className={styles.serial}>No. 001043</span>
+        </p>
+        <h2>From the first call to the last lien release.</h2>
+        <p className={styles.lede}>
+          Every job moves through the same four stages. BuildFlo keeps the record from each
+          one, so nobody has to remember where a file is.
+        </p>
+        <ol className={styles.stubs}>
+          {steps.map((step, i) => (
+            <li key={step.title}>
+              <span className={styles.serial} aria-hidden="true">{i + 1}</span>
+              <h3>{step.title}</h3>
+              <p>{step.body}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section id="math" className={styles.math}>
-        <div className={styles.sectionIntro}>
-          <h2>Mostly, you stop chasing.</h2>
-          <p>
-            The product value is not a made-up percentage. It is the operating record:
-            what came in, who owns it, what changed, and what still needs approval.
-          </p>
+      <section className={`${styles.section} ${styles.white} ${styles.perforated}`}>
+        <p className={styles.sheetNo}>
+          <span className={styles.serial}>No. 001044</span>
+        </p>
+        <h2>Every document, filed on the job.</h2>
+        <p className={styles.lede}>
+          The paper trail a job leaves behind, and where each piece lives today.
+        </p>
+        <table className={styles.ledger}>
+          <thead>
+            <tr>
+              <th scope="col">Document</th>
+              <th scope="col">In BuildFlo</th>
+              <th scope="col">Instead of</th>
+            </tr>
+          </thead>
+          <tbody>
+            {trail.map((row) => (
+              <tr key={row.doc}>
+                <th scope="row">{row.doc}</th>
+                <td className={styles.entry}>{row.inBuildFlo}</td>
+                <td className={styles.instead}>{row.instead}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section id="vendor-copy" className={`${styles.section} ${styles.canary}`}>
+        <p className={styles.sheetNo}>
+          <span className={styles.serial}>No. 001045</span>
+        </p>
+        <h2>Your subs get the canary copy.</h2>
+        <p className={styles.lede}>
+          Invite subcontractors and suppliers to their own login. They see the work you gave
+          them and nothing else, so you stop chasing status by phone.
+        </p>
+        <div className={styles.copyColumns}>
+          <div>
+            <h3>On their copy</h3>
+            <ul className={styles.ruled}>
+              {onVendorCopy.map((item) => (
+                <li key={item} className={styles.entry}>{item}</li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h3>Blocked out</h3>
+            <ul className={styles.ruled}>
+              {blockedFromVendors.map((item) => (
+                <li key={item}>
+                  <span className={styles.blockSwatch} aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <div className={styles.mathGrid}>
-          {math.map(([value, label]) => (
-            <div key={label}>
-              <strong>{value}</strong>
-              <span>{label}</span>
-            </div>
+        <p className={styles.aside}>
+          Invited to a job by a contractor? <Link href="/vendor/login">Sign in to the vendor portal</Link>
+        </p>
+      </section>
+
+      <section id="client-copy" className={`${styles.section} ${styles.pink}`}>
+        <p className={styles.sheetNo}>
+          <span className={styles.serial}>No. 001046</span>
+        </p>
+        <h2>Your clients get the pink copy.</h2>
+        <p className={styles.lede}>
+          Send the homeowner or property owner a private link to their project. No account to
+          set up, and fewer calls asking how the job is going.
+        </p>
+        <ul className={`${styles.ruled} ${styles.clientList}`}>
+          {onClientCopy.map((item) => (
+            <li key={item} className={styles.entry}>{item}</li>
           ))}
-        </div>
+        </ul>
       </section>
 
-      <section className={styles.fieldNotes}>
-        <div className={styles.sectionIntro}>
-          <h2>What this replaces.</h2>
-          <p>
-            Not one more dashboard for its own sake. A calmer replacement for the daily
-            mix of spreadsheets, shared drives, text threads, vendor calls, and payment follow-ups.
-          </p>
-        </div>
-        <div className={styles.noteGrid}>
-          <article>
-            <BellRing aria-hidden="true" />
-            <p>Follow-ups move from memory into assigned tasks and notifications.</p>
-          </article>
-          <article>
-            <FileText aria-hidden="true" />
-            <p>Contracts, generated documents, and attachments stay connected to the job.</p>
-          </article>
-          <article>
-            <HardHat aria-hidden="true" />
-            <p>Vendors see their work without getting access to internal budget fields.</p>
-          </article>
-        </div>
-      </section>
-
-      <section id="plans" className={styles.plans}>
-        <div className={styles.sectionIntro}>
-          <h2>Start small. Prove the workflow.</h2>
-          <p>
-            Keep the offer honest while pricing is finalized. The first conversion should
-            get a contractor into a demo or trial, then validate which records matter most.
-          </p>
-        </div>
-        <div className={styles.planGrid}>
-          {plans.map((plan) => (
-            <article key={plan.name} className={styles.planCard}>
-              <div>
-                <p>{plan.name}</p>
-                <strong>{plan.price}</strong>
-                <span>{plan.description}</span>
-              </div>
-              <ul>
-                {plan.features.map((feature) => (
-                  <li key={feature}>{feature}</li>
-                ))}
-              </ul>
-              <Link href={plan.href} className={plan.name === 'Trial' ? styles.primaryButton : styles.secondaryButton}>
-                {plan.action}
-              </Link>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      <section className={styles.finalCta}>
-        <h2>Start at stage one.</h2>
-        <p>Add a lead, connect a vendor, and watch the job record become easier to trust.</p>
-        <div>
-          <Link href="/register" className={styles.primaryButton}>
-            Start the workflow <ArrowRight aria-hidden="true" />
-          </Link>
-          <Link href="/login" className={styles.textLink}>Open demo</Link>
-        </div>
+      <section className={`${styles.section} ${styles.white} ${styles.close}`}>
+        <h2>Questions about how this would work for your jobs?</h2>
+        <p className={styles.lede}>
+          Tell us how many jobs and subs you run, and what you track today. We’ll reply with
+          how BuildFlo would fit.
+        </p>
+        <a href="mailto:info@buildfloapp.com?subject=BuildFlo%20for%20our%20jobs" className={styles.emailLine}>
+          <Mail aria-hidden="true" />
+          <span className={styles.entry}>info@buildfloapp.com</span>
+        </a>
+        <p className={styles.aside}>
+          Rather try it yourself? <Link href="/register">Start a free trial</Link>
+        </p>
       </section>
 
       <footer className={styles.footer}>
-        <p>Contracting is messy. The record does not have to be.</p>
-        <div className={styles.footerMeta}>
-          <strong>BuildFlo</strong>
-          <span>Remote · jobs everywhere</span>
-          <nav aria-label="Footer navigation">
-            <Link href="#method">Method</Link>
-            <Link href="#plans">Plans</Link>
-            <Link href="/login">Sign in</Link>
-          </nav>
-          <small>© 2026 BuildFlo · capture · assign · prove · pay</small>
-        </div>
+        <p>
+          <strong>BuildFlo</strong> Form BF-1
+        </p>
+        <p className={styles.routing}>
+          <span data-paper="office">White: office</span>
+          <span data-paper="vendor">Canary: vendor</span>
+          <span data-paper="client">Pink: client</span>
+        </p>
+        <nav aria-label="Footer navigation">
+          <Link href="/login">Sign in</Link>
+          <Link href="/vendor/login">Vendor sign in</Link>
+          <a href="mailto:info@buildfloapp.com">info@buildfloapp.com</a>
+        </nav>
+        <small>© 2026 BuildFlo</small>
       </footer>
     </main>
   )
