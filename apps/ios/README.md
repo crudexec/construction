@@ -1,6 +1,6 @@
 # BuildFlo for iPhone and iPad
 
-A native SwiftUI app for assets and vendors using BuildFlo's existing company-scoped API. iOS/iPadOS 17 or later, Xcode 15.2 or later. No third-party runtime packages and no web views.
+A native SwiftUI app for assets, projects and vendors using BuildFlo's existing company-scoped API. iOS/iPadOS 17 or later, Xcode 15.2 or later. No third-party runtime packages and no web views.
 
 ## Open and run
 
@@ -22,6 +22,7 @@ For a physical device, choose your Apple development team under Signing & Capabi
 - Asset issues: list, report with required hours/miles, read/add comments and update status using existing server permissions/routing.
 - Asset requests: paginated history and submission for available assets.
 - Meter reading history and new readings.
+- Projects: searchable directory, overview and editing, tasks and assignments, comments/replies, and milestones (details below).
 - Photos and documents: system photo/file pickers, multiple uploads, 10 MB/file, up to 10 files per selection, failed-file retry, iPad file dropping, Quick Look preview, and confirmed deletion. Photos selected from the library are encoded as JPEG. Preview files are held temporarily and removed when leaving the attachment screen.
 
 ## Vendors
@@ -32,7 +33,7 @@ The existing vendor directory API returns an array, so vendor search/filtering h
 
 ## Scope of this first release
 
-Advanced financial/custom-field editing, project/person assignment, request approval/return, service scheduling/editing, work orders, imports, QR scanning, Assist, feedback and platform administration remain in the web app. Service history currently shows the API's latest 20 entries with a visible explanation at that limit. This app does not offer offline writes, push notifications or background sync. Server checks remain authoritative; UI affordances do not replace authorization.
+Advanced financial/custom-field editing, asset assignment to projects/people, request approval/return, service scheduling/editing, work orders, imports, QR scanning, Assist, feedback and platform administration remain in the web app. Service history currently shows the API's latest 20 entries with a visible explanation at that limit. This app does not offer offline writes, push notifications or background sync. Server checks remain authoritative; UI affordances do not replace authorization.
 
 ## Architecture
 
@@ -91,3 +92,14 @@ Apple references: [NavigationSplitView](https://developer.apple.com/documentatio
 The deployed API is **buildfloapp.com** (no “w”). The original native build mistakenly used buildflowapp.com, which returned a Vercel 404. The corrected origin also selects its own Keychain account, so credentials/tokens are not migrated between hosts. Sign-in displays the destination host; JSON server errors are preserved, and a non-JSON 404 names the unavailable host. No customer credentials are used in tests.
 
 On this development Mac, the asset-catalog helper also failed during the physical-device build. For a local development install only, pass `EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets ASSETCATALOG_COMPILER_APPICON_NAME=` to xcodebuild to use the existing PNG icons. Pass your `DEVELOPMENT_TEAM` and `-allowProvisioningUpdates` for signing. The source project's normal device/Release configuration still uses the catalog. Installation with `xcrun devicectl device install app` requires the connected iPad to be unlocked.
+
+
+## Project Management
+
+The Projects tab uses the existing company-scoped `/api/project` endpoints (singular). It includes a searchable directory with status filters, project creation/editing, client/location/schedule/budget fields, overview task counts, team and recent activity. Each project opens native Tasks and Milestones screens.
+
+Tasks support creation, editing, assignment to active company users, milestone assignment, priority/due dates, completion/reopening, confirmed deletion, and comments/replies. Milestones support creation, editing and status/target-date changes; existing checklist items are readable. Budget totals are readable and the project budget can be edited. Detailed budget administration, documents, project team administration, checklist editing and advanced scheduling open on the project's web page.
+
+The current project API returns the full directory; search and status filtering are local, not server pagination. Task edits preserve `categoryId`, `assigneeId`, `milestoneId` and unchanged `completedAt` because the deployed PATCH API otherwise clears omitted fields. That API cannot clear an existing task due date, so native editing permits adding/changing dates but does not offer removal for an existing date. Project and milestone dates can be cleared normally. No backend or migration changes are required for this module.
+
+`Project.swift` defines the DTOs and drafts. `ProjectBrowser`, `ProjectEditors` and `ProjectWorkViews` contain the native screens. `DemoProjects` is DEBUG-only and network-free. Launch with `--demo --demo-projects` for the project directory or add `--demo-project-detail` for the Riverside overview. See `.impeccable/projects-brief.md` for the scope and design contract.

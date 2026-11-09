@@ -99,6 +99,27 @@ final class StubProtocol: URLProtocol {
         let api = APIClient(baseURL: URL(string: "http://127.0.0.1:3012")!)
         let login: LoginResponse = try await api.request("api/auth/login", method: "POST", body: ["email": "native-ios-smoke@example.test", "password": "disposable-native-test-only"])
         api.token = login.token
+        var projectDraft = ProjectDraft(); projectDraft.title = "Native project test"; projectDraft.startDate = "2026-11-01"; projectDraft.endDate = "2027-01-01"; projectDraft.budget = "50000"
+        let project: Project = try await api.request("api/project", method: "POST", body: projectDraft.body)
+        let milestone: ProjectMilestone = try await api.request("api/project/\(project.id)/milestones", method: "POST", body: ["title": "Site handover", "targetDate": "2027-01-01"])
+        let task: ProjectTask = try await api.request("api/project/\(project.id)/tasks", method: "POST", body: ["title": "Inspect site", "priority": "HIGH", "assigneeId": login.user.id, "milestoneId": milestone.id, "dueDate": "2026-11-20"])
+        let loadedTask: ProjectTask = try await api.request("api/task/\(task.id)")
+        var taskDraft = ProjectTaskDraft(loadedTask); taskDraft.status = "COMPLETED"
+        let completed: ProjectTask = try await api.request("api/task/\(task.id)", method: "PATCH", body: taskDraft.body)
+        XCTAssertEqual(completed.status, "COMPLETED"); XCTAssertEqual(completed.assignee?.id, login.user.id)
+        XCTAssertEqual(completed.milestoneId, milestone.id)
+        let comment: TaskComment = try await api.request("api/task/\(task.id)/comments", method: "POST", body: ["content": "Inspection complete"])
+        let _: TaskComment = try await api.request("api/task/\(task.id)/comments", method: "POST", body: ["content": "Ready", "parentId": comment.id])
+        let taskComments: [TaskComment] = try await api.request("api/task/\(task.id)/comments")
+        XCTAssertEqual(taskComments.first?.replies?.count, 1)
+        let updatedMilestone: ProjectMilestone = try await api.request("api/milestones/\(milestone.id)", method: "PATCH", body: ["status": "COMPLETED", "completedDate": "2026-11-08T12:00:00Z"])
+        XCTAssertEqual(updatedMilestone.status, "COMPLETED")
+        let projectDetail: Project = try await api.request("api/project/\(project.id)")
+        XCTAssertEqual(projectDetail.metrics?.completedTasks, 1); XCTAssertEqual(projectDetail.projectMilestones?.count, 1)
+        var projectEdit = ProjectDraft(projectDetail); projectEdit.title = "Native edited project"
+        let editedProject: Project = try await api.request("api/project/\(project.id)", method: "PUT", body: projectEdit.body)
+        XCTAssertEqual(editedProject.title, "Native edited project"); XCTAssertEqual(editedProject.budget, 50000)
+        let _: SuccessResponse = try await api.request("api/task/\(task.id)", method: "DELETE")
         let vendor: Vendor = try await api.request("api/vendors", method: "POST", body: ["name": "Native Tester", "companyName": "Native vendor test", "type": "SUPPLY", "contractStartDate": "2026-01-01T00:00:00.000Z", "contractEndDate": "2027-01-01T00:00:00.000Z"])
         let directory: [Vendor] = try await api.request("api/vendors"); XCTAssertTrue(directory.contains { $0.id == vendor.id })
         var vendorDraft = VendorDraft(vendor); vendorDraft.phone = "206-555-0100"
@@ -126,6 +147,32 @@ final class StubProtocol: URLProtocol {
         let attachment = try XCTUnwrap(detail.attachments?.first)
         let _: MessageResponse = try await api.request("api/assets/\(created.id)/attachments", method: "DELETE", query: [.init(name: "attachmentId", value: attachment.id)])
         let _: MessageResponse = try await api.request("api/assets/\(created.id)", method: "DELETE")
+    }
+
+    func testProjectDraftsPreserveAssignmentsAndValidateSchedule() async throws {
+        let api = client(); api.demo = DemoTransport()
+        StubProtocol.respond = { _ in XCTFail("Project demo must stay offline"); return (500, Data()) }
+        let project: Project = try await api.request("api/project/demo-project-riverside")
+        XCTAssertEqual(project.metrics?.totalTasks, 3)
+        var draft = ProjectDraft(project); draft.startDate = "2027-02-02"; draft.endDate = "2027-02-01"
+        XCTAssertNotNil(draft.validation); draft.endDate = nil; draft.budget = "nan"; XCTAssertNotNil(draft.validation)
+        draft.budget = "0"; XCTAssertNil(draft.validation)
+        XCTAssertNil(draft.body["assignedUsers"], "Project edits must preserve server-managed team membership")
+        let task: ProjectTask = try await api.request("api/task/demo-task-site")
+        var edit = ProjectTaskDraft(task); edit.status = "COMPLETED"
+        XCTAssertEqual(edit.body["assigneeId"] as? String, "demo")
+        XCTAssertEqual(edit.body["categoryId"] as? String, "demo-category")
+        XCTAssertEqual(edit.body["milestoneId"] as? String, "demo-milestone-site")
+        let _: ProjectTask = try await api.request("api/task/\(task.id)", method: "PATCH", body: edit.body)
+        let comment: TaskComment = try await api.request("api/task/\(task.id)/comments", method: "POST", body: ["content": "Ready for delivery"])
+        let _: TaskComment = try await api.request("api/task/\(task.id)/comments", method: "POST", body: ["content": "Confirmed", "parentId": comment.id])
+        let comments: [TaskComment] = try await api.request("api/task/\(task.id)/comments")
+        XCTAssertEqual(comments.last?.replies?.first?.content, "Confirmed")
+        let refreshed: Project = try await api.request("api/project/\(project.id)")
+        XCTAssertEqual(refreshed.metrics?.completedTasks, 2)
+        let _: SuccessResponse = try await api.request("api/task/\(task.id)", method: "DELETE")
+        let remaining: [ProjectTask] = try await api.request("api/project/\(project.id)/tasks")
+        XCTAssertFalse(remaining.contains { $0.id == task.id })
     }
 
 }

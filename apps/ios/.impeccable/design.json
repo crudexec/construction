@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-09T04:22:26.169753+00:00",
+  "generatedAt": "2026-11-09T05:26:15.837882+00:00",
   "title": "Design System: BuildFlo for iOS",
   "extensions": {
     "colorMeta": {
@@ -40,11 +40,11 @@
       },
       "title": {
         "displayName": "Title",
-        "purpose": ".title2.bold(): asset, vendor and issue detail titles; the sign-in “Your team. Ready for the next job.” statement uses semibold, while its supporting line uses default secondary text."
+        "purpose": ".title2.bold(): asset, project, vendor and issue detail titles; the sign-in “Your team. Ready for the next job.” statement uses semibold, while its supporting line uses default secondary text."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": ".headline: asset names, vendor company names, contact names and activity headings."
+        "purpose": ".headline: asset names, project and task names, milestone titles, vendor company names, contact names and activity headings."
       },
       "body": {
         "displayName": "Body",
@@ -52,7 +52,7 @@
       },
       "subheadline": {
         "displayName": "Subheadline",
-        "purpose": ".subheadline: supporting detail and notices; count uses semibold."
+        "purpose": ".subheadline: supporting detail and notices; directory counts and task-comment authors use semibold."
       },
       "footnote": {
         "displayName": "Footnote",
@@ -83,7 +83,7 @@
     {
       "name": "Native action",
       "kind": "button",
-      "description": "Illustrative browser translation of a native Button; iOS owns actual appearance and focus. Sign-in/retry/load-more request a 44 pt minimum height.",
+      "description": "Illustrative browser translation of a native Button; iOS owns actual appearance and focus. Sign-in/retry/load-more/task-comment Reply request a 44 pt minimum height.",
       "html": "<button class=\"ds-action\">Try again</button>",
       "css": ".ds-action { font: inherit; color: Highlight; min-height: 44px; } .ds-action:hover { text-decoration: underline; } .ds-action:focus-visible { outline: auto; } .ds-action:active { opacity: .7; }"
     },
@@ -104,8 +104,8 @@
     {
       "name": "Workspace navigation",
       "kind": "nav",
-      "description": "Illustrative browser translation of the shared Assets/Vendors TabView. Each native tab owns a balanced NavigationSplitView; the platform owns tab appearance, compact push navigation and iPad adaptation.",
-      "html": "<nav class=\"ds-workspace-nav\" aria-label=\"Workspace\"><a href=\"#assets\">Assets</a><a href=\"#vendors\" aria-current=\"page\">Vendors</a></nav>",
+      "description": "Illustrative browser translation of the shared Assets/Projects/Vendors TabView. Each native tab owns a balanced NavigationSplitView; the platform owns tab appearance, compact push navigation and iPad adaptation.",
+      "html": "<nav class=\"ds-workspace-nav\" aria-label=\"Workspace\"><a href=\"#assets\">Assets</a><a href=\"#projects\" aria-current=\"page\">Projects</a><a href=\"#vendors\">Vendors</a></nav>",
       "css": ".ds-workspace-nav { display: flex; gap: 14px; font: -apple-system-body; } .ds-workspace-nav a { color: LinkText; } .ds-workspace-nav [aria-current] { font-weight: 600; } .ds-workspace-nav a:hover { text-decoration-thickness: 2px; } .ds-workspace-nav a:focus-visible { outline: auto; } .ds-workspace-nav a:active { opacity: .7; }"
     },
     {
@@ -144,15 +144,22 @@
       "description": "Illustrative translation of the native TextEditor in the Message Form section, with a local 140 pt minimum height and focus on appearance. Native Cancel/Post toolbar, privacy toggle, reply context and keyboard behavior remain system-owned; this preview is not a layout contract.",
       "html": "<label class=\"ds-comment-composer\">Message<textarea aria-label=\"Message\"></textarea></label>",
       "css": ".ds-comment-composer { display: flex; flex-direction: column; font: -apple-system-body; color: CanvasText; } .ds-comment-composer textarea { font: inherit; color: CanvasText; background: Field; min-height: 140px; } .ds-comment-composer textarea:hover { border-color: Highlight; } .ds-comment-composer textarea:focus-visible { outline: auto; }"
+    },
+    {
+      "name": "Project row",
+      "kind": "custom",
+      "description": "Illustrative name-first hierarchy from ProjectRow. Reuses native directory geometry and text styles, with location, shared symbol-and-text status, task completion and a calendar due date. The preview omits decorative SF Symbols and is not simulator evidence.",
+      "html": "<div class=\"ds-project-row\"><strong>Riverside renovation</strong><span class=\"ds-project-location\">Portland, OR</span><span class=\"ds-project-status\">Active</span><span class=\"ds-project-meta\">3 of 8 tasks complete</span><span class=\"ds-project-meta\">Due Nov 30, 2026</span></div>",
+      "css": ".ds-project-row { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; color: CanvasText; font: -apple-system-body; } .ds-project-location { font: -apple-system-subheadline; } .ds-project-status { font: -apple-system-caption1; font-weight: 500; } .ds-project-meta { font: -apple-system-caption1; }"
     }
   ],
   "narrative": {
     "northStar": "Modern native asset work",
-    "overview": "BuildFlo for iOS follows the user-pinned direction “modern design, native ui.” Native SwiftUI supplies the structure and interaction; BuildFlo’s blue identity appears through the system blue tint and an original blue asset-cube app icon. This is a code-led extension of the existing identity, with no concept seed or approved visual comp.\n\nEquipment identifiers, readable names and status words carry the asset hierarchy. Vendor rows lead with the company name, followed by contact, trade and activity. Grouped surfaces, restrained metadata and focused sheets keep both directories familiar on iPhone and iPad. The system described here belongs only to apps/ios; the web design system remains separate.",
+    "overview": "BuildFlo for iOS follows the user-pinned direction “modern design, native ui.” Native SwiftUI supplies the structure and interaction; BuildFlo’s blue identity appears through the system blue tint and an original blue asset-cube app icon. This is a code-led extension of the existing identity, with no concept seed or approved visual comp.\n\nEquipment identifiers, readable names and status words carry the asset hierarchy. Vendor rows lead with the company name, followed by contact, trade and activity. Project rows lead with the project name, then location, status, task completion and due date. Grouped surfaces, restrained metadata and focused sheets keep the directories familiar on iPhone and iPad. The system described here belongs only to apps/ios; the web design system remains separate.",
     "keyCharacteristics": [
-      "Native Assets and Vendors tabs, grouped lists and focused forms.",
+      "Native Assets, Projects and Vendors tabs, grouped lists and focused forms.",
       "System text styles, semantic colors and SF Symbols.",
-      "Equipment identifier above the asset name; company name leads vendor rows.",
+      "Equipment identifier above the asset name; project and company names lead their directory rows.",
       "Adaptive iPhone hierarchy and iPad list/detail split."
     ],
     "rules": [
@@ -165,7 +172,7 @@
     "dos": [
       "Do use SwiftUI text styles so Dynamic Type remains active.",
       "Do keep status words in .primary and apply semantic status color to the icon.",
-      "Do retain the identifier-first asset hierarchy, company-first vendor hierarchy and descriptive accessibility labels.",
+      "Do retain the identifier-first asset hierarchy, name-first project hierarchy, company-first vendor hierarchy and descriptive accessibility labels.",
       "Do use system forms, pickers, sheets and confirmation dialogs for their existing jobs.",
       "Do preserve system light/dark appearance and let native navigation govern adaptive layout."
     ],

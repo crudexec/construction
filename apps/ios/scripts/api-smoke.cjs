@@ -25,6 +25,8 @@ const prisma = new PrismaClient({ datasources: { db: { url } } })
       for (const asset of assets) for (const root of ['public', '.next/standalone/public']) rmSync(`${root}/uploads/assets/${asset.id}`, { recursive: true, force: true })
       await prisma.assetPersonAssignment.deleteMany({ where: { asset: { companyId: company.id } } })
       await prisma.asset.deleteMany({ where: { companyId: company.id } })
+      // Remove projects before users: project activity retains a restrictive user FK.
+      await prisma.card.deleteMany({ where: { companyId: company.id } })
       await prisma.company.delete({ where: { id: company.id } })
     }
     await prisma.$disconnect()

@@ -22,3 +22,15 @@ Physical-device signing, TestFlight distribution and a Release archive have not 
 The updated signed app was installed and launched on the connected iPad Pro after these changes.
 
 Independent Vendors visual review: **ship**, with no material fixes. Reviewed phone directory in light and dark/large text, phone detail and sign-in, and the final tablet detail showing corrected calendar dates. Existing native design tokens were preserved.
+
+
+## Project Management update
+
+- Debug simulator build and signed iPad build passed with the existing local PNG-icon workaround.
+- Nine unit tests passed. New project coverage checks schedule/budget validation, preservation of task assignment/category/milestone fields, demo isolation, comment replies, completion counts and deletion.
+- New UI flows passed: project + milestone creation, and task creation + comment + completion. Asset issue reporting and vendor creation also passed as regressions. Task editor and completed-task screenshots were retained from XCTest.
+- The iOS client completed a real API roundtrip against disposable local PostgreSQL: project create/detail/edit, milestone create/status update, task create/assignment/completion/delete, and comments/replies, followed by existing vendor and asset checks. All XCTest cases passed. The cleanup wrapper initially encountered a restrictive activity/user foreign key; it now deletes test projects before the company. That cleanup was applied to the same fixture and verified to leave zero synthetic test users.
+- No production records were created, edited or deleted during verification. No backend changes or migrations are needed.
+- The signed app was installed and launched on the connected iPad Pro (12.9-inch, 4th generation).
+
+Independent Projects visual review: **ship**, with no material fixes. Reviewed phone directory and overview, dark Accessibility Large, keyboard-active task editor, completed task/comments and portrait iPad overview. All six captures were valid. Portrait iPad shows native sidebar collapse/toggle; simultaneous columns, VoiceOver and motion are not established by still captures. The existing design tokens were preserved and DESIGN.md/sidecar were synchronized.

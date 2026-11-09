@@ -4,10 +4,10 @@ struct StatusLabel: View {
     let status: String
     var title: String? = nil
     var color: Color {
-        switch status { case "AVAILABLE", "APPROVED", "RESOLVED", "RETURNED": return .green
+        switch status { case "AVAILABLE", "APPROVED", "RESOLVED", "RETURNED", "COMPLETED", "ACTIVE": return .green
         case "IN_USE", "IN_PROGRESS": return .blue
         case "UNDER_MAINTENANCE", "PENDING": return .orange
-        case "LOST_DAMAGED", "OPEN", "URGENT": return .red
+        case "LOST_DAMAGED", "OPEN", "URGENT", "OVERDUE": return .red
         default: return .secondary }
     }
     var body: some View {

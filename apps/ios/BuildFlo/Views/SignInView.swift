@@ -16,7 +16,7 @@ struct SignInView: View {
                         Image(systemName: "building.2.crop.circle.fill").font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
                         Text("BuildFlo").font(.largeTitle.bold())
                         Text("Your team.\nReady for the next job.").font(.title2.weight(.semibold))
-                        Text("Find assets, manage vendors and keep your team moving.").foregroundStyle(.secondary)
+                        Text("Manage assets, projects and vendors wherever work takes you.").foregroundStyle(.secondary)
                     }.padding(.vertical, 20)
                 }.listRowBackground(Color.clear)
                 Section("Company account") {

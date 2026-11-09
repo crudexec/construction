@@ -4,6 +4,7 @@ import Foundation
 /// Explicit, in-memory sample data. Never reaches a network or writes a company record.
 @MainActor final class DemoTransport {
     private let vendorDemo = DemoVendors()
+    private let projectDemo = DemoProjects()
     static let user = User(id: "demo", email: "alex@example.test", firstName: "Alex", lastName: "Morgan", role: "ADMIN", company: Company(id: "demo-company", name: "BuildFlo Demo", currency: "USD"))
     var assets: [[String: Any]] = [
         ["id": "demo-excavator", "equipmentId": "EQ-014", "name": "CAT 320 Excavator", "type": "EQUIPMENT", "status": "AVAILABLE", "category": "Earthmoving", "make": "Caterpillar", "model": "320", "year": 2023, "currentLocation": "North yard", "serialNumber": "DEMO-CAT-320", "purchaseCost": 185000, "description": "Tracked excavator with a general-purpose bucket. Sample record for exploring BuildFlo.", "notes": "Inspect tracks and hydraulic lines before each use."],
@@ -15,6 +16,7 @@ import Foundation
     ]
     var issues: [String: [[String: Any]]] = [:], requests: [String: [[String: Any]]] = [:], readings: [String: [[String: Any]]] = [:]
     func respond(_ path: String, method: String, query: [URLQueryItem], body: [String: Any]?) throws -> Data {
+        if path == "api/project" || path.hasPrefix("api/project/") || path.hasPrefix("api/task/") || path.hasPrefix("api/milestones/") || path == "api/users" { return try projectDemo.respond(path, method: method, body: body) }
         if path.hasPrefix("api/vendors") || path == "api/vendor-categories" { return try vendorDemo.respond(path, method: method, body: body) }
         let q = Dictionary(query.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { _, last in last })
         let parts = path.split(separator: "/").map(String.init); var output: Any = [String: String]()

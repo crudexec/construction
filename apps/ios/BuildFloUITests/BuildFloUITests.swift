@@ -52,4 +52,33 @@ final class BuildFloUITests: XCTestCase {
         app.buttons["vendorEditor.save"].tap(); XCTAssertTrue(app.staticTexts["Native Supply"].waitForExistence(timeout: 5))
     }
 
+    func testCreateProjectAndMilestone() {
+        app.tabBars.buttons["Projects"].tap(); app.buttons["Add project"].tap()
+        let title = app.textFields["projectEditor.title"]; XCTAssertTrue(title.waitForExistence(timeout: 5)); title.tap(); title.typeText("Native field project")
+        app.buttons["projectEditor.save"].tap()
+        XCTAssertTrue(app.buttons["project.milestones"].waitForExistence(timeout: 10)); app.buttons["project.milestones"].tap()
+        app.buttons["Add milestone"].tap()
+        let milestone = app.textFields["milestoneEditor.title"]; XCTAssertTrue(milestone.waitForExistence(timeout: 5)); milestone.tap(); milestone.typeText("Ready for handover")
+        app.buttons["milestoneEditor.save"].tap(); XCTAssertTrue(app.staticTexts["Ready for handover"].waitForExistence(timeout: 5))
+    }
+    func testProjectTaskAndComment() {
+        app.tabBars.buttons["Projects"].tap()
+        let row = app.buttons["project.demo-project-riverside"]; XCTAssertTrue(row.waitForExistence(timeout: 15)); row.tap()
+        XCTAssertTrue(app.buttons["project.tasks"].waitForExistence(timeout: 10)); app.buttons["project.tasks"].tap(); app.buttons["Add task"].tap()
+        let title = app.textFields["taskEditor.title"]; XCTAssertTrue(title.waitForExistence(timeout: 5)); title.tap(); title.typeText("Inspect scaffold")
+        capture("project-task-editor")
+        app.buttons["taskEditor.save"].tap()
+        let task = app.staticTexts["Inspect scaffold"]; XCTAssertTrue(task.waitForExistence(timeout: 5)); task.tap()
+        XCTAssertTrue(app.buttons["task.addComment"].waitForExistence(timeout: 5)); app.buttons["task.addComment"].tap()
+        let comment = app.textViews["taskComment.content"]; XCTAssertTrue(comment.waitForExistence(timeout: 5)); comment.tap(); comment.typeText("Inspection booked for Monday")
+        app.buttons["taskComment.post"].tap(); XCTAssertTrue(app.staticTexts["Inspection booked for Monday"].waitForExistence(timeout: 5))
+        app.buttons["task.complete"].tap(); XCTAssertTrue(app.buttons["Reopen task"].waitForExistence(timeout: 5))
+        capture("project-task-completed")
+    }
+
+    private func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+    }
+
 }

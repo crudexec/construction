@@ -11,10 +11,11 @@ import SwiftUI
 }
 
 struct WorkspaceView: View {
-    @State private var tab = CommandLine.arguments.contains("--demo-vendors") ? "vendors" : "assets"
+    @State private var tab = CommandLine.arguments.contains("--demo-projects") ? "projects" : (CommandLine.arguments.contains("--demo-vendors") ? "vendors" : "assets")
     var body: some View {
         TabView(selection: $tab) {
             AssetBrowser().tabItem { Label("Assets", systemImage: "shippingbox") }.tag("assets")
+            ProjectBrowser().tabItem { Label("Projects", systemImage: "building.2.crop.circle") }.tag("projects")
             VendorBrowser().tabItem { Label("Vendors", systemImage: "building.2") }.tag("vendors")
         }
     }
