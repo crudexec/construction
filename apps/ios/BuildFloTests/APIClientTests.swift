@@ -99,8 +99,16 @@ final class StubProtocol: URLProtocol {
         let api = APIClient(baseURL: URL(string: "http://127.0.0.1:3012")!)
         let login: LoginResponse = try await api.request("api/auth/login", method: "POST", body: ["email": "native-ios-smoke@example.test", "password": "disposable-native-test-only"])
         api.token = login.token
+        let fixtures: [Project] = try await api.request("api/project")
+        let fixture = try XCTUnwrap(fixtures.first { $0.title == "Native schedule fixture" })
+        let imported: ProjectSchedule = try await api.request("api/project/\(fixture.id)/schedule")
+        XCTAssertEqual(imported.activities.first?.percentComplete, 45)
+        XCTAssertEqual(imported.activities.first?.isCritical, true)
+        XCTAssertEqual(TimelineDay.parse(imported.activities.first?.plannedStart), TimelineDay.parse("2026-11-01"))
         var projectDraft = ProjectDraft(); projectDraft.title = "Native project test"; projectDraft.startDate = "2026-11-01"; projectDraft.endDate = "2027-01-01"; projectDraft.budget = "50000"
         let project: Project = try await api.request("api/project", method: "POST", body: projectDraft.body)
+        let schedule: ProjectSchedule = try await api.request("api/project/\(project.id)/schedule")
+        XCTAssertTrue(schedule.activities.isEmpty)
         let milestone: ProjectMilestone = try await api.request("api/project/\(project.id)/milestones", method: "POST", body: ["title": "Site handover", "targetDate": "2027-01-01"])
         let task: ProjectTask = try await api.request("api/project/\(project.id)/tasks", method: "POST", body: ["title": "Inspect site", "priority": "HIGH", "assigneeId": login.user.id, "milestoneId": milestone.id, "dueDate": "2026-11-20"])
         let loadedTask: ProjectTask = try await api.request("api/task/\(task.id)")
@@ -173,6 +181,32 @@ final class StubProtocol: URLProtocol {
         let _: SuccessResponse = try await api.request("api/task/\(task.id)", method: "DELETE")
         let remaining: [ProjectTask] = try await api.request("api/project/\(project.id)/tasks")
         XCTAssertFalse(remaining.contains { $0.id == task.id })
+    }
+
+    func testGanttCalendarDaysClippingAndMissingDates() async throws {
+        let start = try XCTUnwrap(TimelineDay.parse("2026-03-07T23:00:00Z"))
+        let end = try XCTUnwrap(TimelineDay.parse("2026-03-10T00:00:00Z"))
+        XCTAssertEqual(TimelineDay.distance(start, end), 3, "DST must not shorten a calendar-day interval")
+        XCTAssertNil(TimelineDay.parse("2026-02-30")); XCTAssertNil(TimelineDay.parse("invalid"))
+        let span = TimelineEntry(id: "1", title: "Test span", status: "ACTIVE", kind: .activity, start: start, finish: end)
+        let clipped = try XCTUnwrap(span.interval(in: TimelineDay.adding(2, to: start), days: 1))
+        XCTAssertEqual(clipped.start, 0); XCTAssertEqual(clipped.length, 1)
+        XCTAssertNil(span.interval(in: TimelineDay.adding(4, to: start), days: 42))
+        let reversed = TimelineEntry(id: "2", title: "Invalid", status: "ACTIVE", kind: .activity, start: end, finish: start)
+        XCTAssertFalse(reversed.scheduled)
+        let api = client(); api.demo = DemoTransport()
+        StubProtocol.respond = { _ in XCTFail("Demo schedule must stay offline"); return (500, Data()) }
+        let project: Project = try await api.request("api/project/demo-project-riverside")
+        let tasks: [ProjectTask] = try await api.request("api/project/demo-project-riverside/tasks")
+        let milestones: [ProjectMilestone] = try await api.request("api/project/demo-project-riverside/milestones")
+        let schedule: ProjectSchedule = try await api.request("api/project/demo-project-riverside/schedule")
+        let rows = TimelineEntry.build(project: project, tasks: tasks, milestones: milestones, activities: schedule.activities)
+        XCTAssertEqual(schedule.activities.count, 3)
+        XCTAssertEqual(rows.count, 9)
+        let due = try XCTUnwrap(rows.first { $0.id == "task-demo-task-site" })
+        XCTAssertEqual(due.start, due.finish, "A due-only task must not acquire an invented duration")
+        XCTAssertFalse(try XCTUnwrap(rows.first { $0.id == "task-demo-task-permit" }).scheduled)
+        XCTAssertEqual(TimelineScale.year.days, 366)
     }
 
 }

@@ -14,7 +14,7 @@
             buildForAnalyzing = "YES">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "BBD71431740E2E0213C17936"
+               BlueprintIdentifier = "3CD7034F15B4D74DC4655F05"
                BuildableName = "BuildFlo.app"
                BlueprintName = "BuildFlo"
                ReferencedContainer = "container:BuildFlo.xcodeproj">
@@ -30,7 +30,7 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "BBD71431740E2E0213C17936"
+            BlueprintIdentifier = "3CD7034F15B4D74DC4655F05"
             BuildableName = "BuildFlo.app"
             BlueprintName = "BuildFlo"
             ReferencedContainer = "container:BuildFlo.xcodeproj">
@@ -41,7 +41,7 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "2F4596C91A83BD6DE9604C4A"
+               BlueprintIdentifier = "8F7A56EAB8BC4A64FFE5F5B5"
                BuildableName = "BuildFloTests.xctest"
                BlueprintName = "BuildFloTests"
                ReferencedContainer = "container:BuildFlo.xcodeproj">
@@ -51,7 +51,7 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "866ADD1485FDA734E0753F0D"
+               BlueprintIdentifier = "4EF29D3E29802A7A2D81B099"
                BuildableName = "BuildFloUITests.xctest"
                BlueprintName = "BuildFloUITests"
                ReferencedContainer = "container:BuildFlo.xcodeproj">
@@ -80,7 +80,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "BBD71431740E2E0213C17936"
+            BlueprintIdentifier = "3CD7034F15B4D74DC4655F05"
             BuildableName = "BuildFlo.app"
             BlueprintName = "BuildFlo"
             ReferencedContainer = "container:BuildFlo.xcodeproj">
@@ -97,7 +97,7 @@
          runnableDebuggingMode = "0">
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "BBD71431740E2E0213C17936"
+            BlueprintIdentifier = "3CD7034F15B4D74DC4655F05"
             BuildableName = "BuildFlo.app"
             BlueprintName = "BuildFlo"
             ReferencedContainer = "container:BuildFlo.xcodeproj">

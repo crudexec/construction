@@ -47,7 +47,10 @@ struct ProjectBrowser: View {
                 }.refreshable { await load() }
         } detail: {
             NavigationStack {
-                if let selected { ProjectDetailView(projectId: selected).id(selected) }
+                if let selected {
+                    if session.isDemo && CommandLine.arguments.contains("--demo-gantt") { ProjectGanttView(projectId: selected).id(selected) }
+                    else { ProjectDetailView(projectId: selected).id(selected) }
+                }
                 else { ContentUnavailableView("Keep work moving", systemImage: "building.2.crop.circle", description: Text("Select a project to see its tasks, milestones and recent activity.")) }
             }
         }.navigationSplitViewStyle(.balanced)
@@ -99,6 +102,7 @@ struct ProjectDetailView: View {
                     NavigationLink { ProjectTasksView(projectId: p.id) } label: {
                         LabeledContent { Text("\(p.metrics?.completedTasks ?? 0) / \(p.metrics?.totalTasks ?? 0)").foregroundStyle(.secondary) } label: { Label("Tasks", systemImage: "checklist") }
                     }.accessibilityIdentifier("project.tasks")
+                    NavigationLink { ProjectGanttView(projectId: p.id) } label: { Label("Gantt chart", systemImage: "chart.bar.xaxis") }.accessibilityIdentifier("project.gantt")
                     NavigationLink { ProjectMilestonesView(projectId: p.id) } label: { Label("Milestones", systemImage: "flag") }.accessibilityIdentifier("project.milestones")
                     let overdue = (p.tasks ?? []).filter(\.isOverdue)
                     if !overdue.isEmpty { Label("\(overdue.count) overdue \(overdue.count == 1 ? "task" : "tasks")", systemImage: "exclamationmark.circle").font(.subheadline).foregroundStyle(.red) }

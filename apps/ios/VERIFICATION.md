@@ -34,3 +34,15 @@ Independent Vendors visual review: **ship**, with no material fixes. Reviewed ph
 - The signed app was installed and launched on the connected iPad Pro (12.9-inch, 4th generation).
 
 Independent Projects visual review: **ship**, with no material fixes. Reviewed phone directory and overview, dark Accessibility Large, keyboard-active task editor, completed task/comments and portrait iPad overview. All six captures were valid. Portrait iPad shows native sidebar collapse/toggle; simultaneous columns, VoiceOver and motion are not established by still captures. The existing design tokens were preserved and DESIGN.md/sidecar were synchronized.
+
+## Project Gantt update
+
+- Simulator and signed physical-device Debug builds passed.
+- Ten unit tests passed, including Gregorian day spacing across DST, invalid dates, inclusive/clipped ranges, missing dates and due-only task markers. Demo schedule reads remained offline.
+- Gantt UI flow passed: opening from a project, reading a critical activity, changing scale/period, jumping to Today, finding an undated task and opening its native detail.
+- Final iOS API roundtrip passed against disposable local PostgreSQL, including empty and populated imported schedules with planned dates, progress and critical flags. Existing project/task/milestone, vendor and asset integration checks passed in that run; fixture cleanup completed successfully.
+- The first visual pass found narrow labels at accessibility sizes. The corrected layout uses full-width titles/date text with compact plots, plain label buttons, compact dates in the standard column, and accurately clipped progress/markers.
+- The signed build was installed on the connected iPad. Launch was blocked because the device was locked; the user can unlock it and open BuildFlo.
+- No backend or migration change, and no client records changed during testing.
+
+Independent Gantt visual review: **ship**, with no material fixes. Reviewed final light phone timeline, Today state, dark Accessibility Large layout and portrait iPad timeline. All required captures were valid. Physical-device interaction remains unverified while the installed iPad is locked. Existing design tokens were preserved and documentation/sidecar synchronized.

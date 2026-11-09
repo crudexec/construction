@@ -60,7 +60,7 @@ components:
 
 BuildFlo for iOS follows the user-pinned direction “modern design, native ui.” Native SwiftUI supplies the structure and interaction; BuildFlo’s blue identity appears through the system blue tint and an original blue asset-cube app icon. This is a code-led extension of the existing identity, with no concept seed or approved visual comp.
 
-Equipment identifiers, readable names and status words carry the asset hierarchy. Vendor rows lead with the company name, followed by contact, trade and activity. Project rows lead with the project name, then location, status, task completion and due date. Grouped surfaces, restrained metadata and focused sheets keep the directories familiar on iPhone and iPad. The system described here belongs only to apps/ios; the web design system remains separate.
+Equipment identifiers, readable names and status words carry the asset hierarchy. Vendor rows lead with the company name, followed by contact, trade and activity. Project rows lead with the project name, then location, status, task completion and due date. The project timeline keeps work names and calendar dates readable beside planned spans and distinct due-date markers. Grouped surfaces, restrained metadata and focused sheets keep the directories familiar on iPhone and iPad. The system described here belongs only to apps/ios; the web design system remains separate.
 
 **Key Characteristics:**
 - Native Assets, Projects and Vendors tabs, grouped lists and focused forms.
@@ -68,7 +68,7 @@ Equipment identifiers, readable names and status words carry the asset hierarchy
 - Equipment identifier above the asset name; project and company names lead their directory rows.
 - Adaptive iPhone hierarchy and iPad list/detail split.
 
-This is an implementation record derived from `BuildFlo/BuildFloApp.swift`, `BuildFlo/Views`, `BuildFlo/Models` and `scripts/generate_icon.swift`, with product constraints from `PRODUCT.md`, `.impeccable/assets-brief.md`, `.impeccable/projects-brief.md` and `.impeccable/vendors-brief.md`. The Projects and Vendors extensions preserve the established visual system and add no tokens or visual identity. Verification scope and completed evidence belong in `VERIFICATION.md`; this implementation record does not establish a completed functional or visual review.
+This is an implementation record derived from `BuildFlo/BuildFloApp.swift`, `BuildFlo/Views`, `BuildFlo/Models` and `scripts/generate_icon.swift`, with product constraints from `PRODUCT.md`, `.impeccable/assets-brief.md`, `.impeccable/projects-brief.md`, `.impeccable/vendors-brief.md` and `.impeccable/gantt-brief.md`. The Projects, Vendors and Gantt extensions preserve the established visual system and add no tokens or visual identity. Verification scope and completed evidence belong in `VERIFICATION.md`; this implementation record does not establish a completed functional or visual review.
 
 ## Colors
 
@@ -90,6 +90,8 @@ Blue identifies interaction; adaptive neutral text and surfaces do most of the w
 
 `StatusLabel` uses `.green` for AVAILABLE, APPROVED, RESOLVED, RETURNED, COMPLETED and ACTIVE; `.blue` for IN_USE and IN_PROGRESS; `.orange` for UNDER_MAINTENANCE and PENDING; `.red` for LOST_DAMAGED, OPEN, URGENT and OVERDUE; `.secondary` for other statuses. AVAILABLE uses `checkmark.circle.fill`; all other statuses use `circle.fill`. The displayed title may come from a company-defined status name. Vendor activity uses a native caption label with `checkmark.circle` for Active and `pause.circle` for Inactive, without a custom status color. Error notices use `.red` alongside a warning symbol and explanatory text. Destructive buttons use the native `.destructive` role.
 
+The Gantt chart uses system `.blue` for ordinary spans and markers, `.green` for completed entries, and `.red` for critical schedule activities or overdue entries; completed state takes precedence. Planned bars have a faint tint fill, a solid progress overlay and a visible tinted outline. Today is an orange dashed line. Kind, status and dates also appear as text, and the detail sheet explicitly labels critical activity. These are local chart encodings, not new palette tokens.
+
 **The Readable Status Rule.** Status words stay in `.primary`; only the status icon receives its semantic color. The words carry meaning independently of color.
 
 ## Typography
@@ -105,7 +107,7 @@ San Francisco carries the interface. SwiftUI owns text sizes, leading and Dynami
 - **Caption:** `.caption` for metadata; `.caption.weight(.semibold)` for list identifiers and `.caption.weight(.medium)` for status.
 - **Detail identifier:** `.subheadline.monospaced().weight(.medium)` keeps equipment IDs legible and selectable.
 
-Asset, project and task names and vendor company names use vertical expansion with `fixedSize(horizontal: false, vertical: true)`. Location in the asset row and attachment filenames have two-line limits. Long notes use multiline native fields; vendor and task comment composers use `TextEditor`. These are actual layout constraints, not a claim that every content size has been verified.
+Asset, project and task names and vendor company names use vertical expansion with `fixedSize(horizontal: false, vertical: true)`. Location in the asset row and attachment filenames have two-line limits. Long notes use multiline native fields; vendor and task comment composers use `TextEditor`. The Gantt chart uses semibold subheadline work names with a two-line limit and caption2 status/date metadata at standard text sizes. At accessibility sizes it switches to full-width, vertically expanding headline names with caption status and full date summaries. These are actual layout constraints, not a claim that every content size has been verified.
 
 ## Layout
 
@@ -117,13 +119,15 @@ Asset, project and vendor rows place their decorative symbol in a 32 pt column, 
 
 Sign-in, retry, load-more and task-comment Reply buttons explicitly request a minimum height of 44 pt. Toolbar controls, form fields and other system controls retain native hit areas. Safe areas and keyboard behavior remain native; no custom safe-area bypass is used.
 
+The Gantt screen uses one vertical scroll container for aligned work labels and chart rows. At standard text sizes, the label column stays fixed while the date plot scrolls horizontally; its width is 146 pt in compact size class and 220 pt in regular size class. Rows use a body-relative scaled 88 pt base height and a 44 pt date-header height. At accessibility text sizes, each item becomes a full-width text button above its own compact plot of the selected period. Native scale and period controls remain above the scrolling content. These are local timeline dimensions, not reusable layout tokens.
+
 ## Elevation & Depth
 
 There are no authored shadow tokens, blur recipes, custom materials or elevation tiers. Native grouped surfaces and separators organize content. System navigation, sheets, menus, alerts and Quick Look supply their own depth and transitions. There are no authored motion durations or custom animation curves to export; platform presentation behavior remains authoritative.
 
 ## Shapes
 
-Forms, lists, fields and sheets use platform-owned corners and borders. No reusable custom radius scale is implemented. Status is an inline symbol-and-text label rather than a colored pill. The asset icon is a white outlined cube drawn with rounded line joins and caps; the operating system supplies the app-icon mask.
+Forms, lists, fields and sheets use platform-owned corners and borders. No reusable custom radius scale is implemented. The Gantt chart locally uses 5 pt rounded bar corners, circular task-due markers and diamond milestone markers; these distinguish schedule content without changing the shape system. Status is an inline symbol-and-text label rather than a colored pill. The asset icon is a white outlined cube drawn with rounded line joins and caps; the operating system supplies the app-icon mask.
 
 ## Components
 
@@ -146,6 +150,18 @@ Task comments use semibold subheadline authors, selectable body text and seconda
 Each milestone occupies a native list section. Its edit button groups headline title, shared status, caption calendar target date and secondary description, with an accessibility hint identifying the edit action. Checklist entries remain read-only subheadline labels with checkmark/circle symbols and an explicit accessibility status value.
 
 Project, task and milestone editors use focused native forms, vertically expanding description fields, pickers and calendar date controls. Optional dates combine a Set-date toggle with a date picker. An existing task due date can be changed but has no removal toggle, matching the current server capability; project and milestone dates remain removable. The project form shows schedule/budget validation as red footnote text. Assignment failures offer retry and retain the existing assignee/milestone choices. Save is disabled for missing required names or while busy; all editors prevent dismissal during saving.
+
+### Project Gantt chart
+
+The project timeline is a native detail screen with an inline “Gantt chart” title. A segmented Weeks/Months/Year picker changes the bounded date scale: respectively 42, 126 and 366 days, with day widths of 28, 12 and 5 pt and tick intervals of 7, 14 and 60 days. Previous/Next moves by one selected period; Today and First scheduled date place the requested day three days into the window. Bounded tick rendering keeps long project histories from becoming an unlimited day-by-day view tree. An options menu offers Open items only and First scheduled date; the filled filter icon signals the active open-only filter.
+
+Work labels show name, kind, status and dates beside the aligned plot. Project bars use project start/end dates; imported schedule bars use planned start/finish dates. Task due dates are circles, and milestone target dates are diamonds. A task has no inferred duration. Dates are treated as Gregorian calendar days with inclusive finish days, so a one-day span occupies one day. Missing, invalid or reversed ranges remain in a separate Unscheduled list. Dated items outside the selected period retain their labels with no in-window mark.
+
+Planned spans are outlined, with solid fill showing reported schedule progress clamped to 0–100%. The fill is calculated over the original full duration before clipping to the visible window, so changing period does not rebase progress. For project bars, completed status fills the span; other statuses do not imply a completion percentage. The text legend explains bars, progress, circle/diamond markers, critical color and the dashed today line. The detail sheet exposes the reported percentage and critical-activity label.
+
+At standard text sizes, plain work-label buttons use semantic foregrounds and provide an accessibility label containing the full name, kind, status and date summary. At accessibility text sizes, full-width text replaces the frozen narrow column and a compact plot sits below each item. Decorative plot elements are hidden from accessibility; the text button remains the route to details. Tapping a label, bar or marker opens a native sheet with Done and the existing task, project-date or milestone workflows. Imported activities expose schedule details and a linked task when available.
+
+Loading uses a named ProgressView. A failed imported schedule is reported separately with retry while available project/task/milestone rows remain usable. Empty dated content uses ContentUnavailableView, and demo data has an explicit sample-data caption. Pull to refresh and native sheets preserve the established interaction grammar. These source-derived behaviors do not establish completed functional or visual verification.
 
 ### Vendor row and detail
 

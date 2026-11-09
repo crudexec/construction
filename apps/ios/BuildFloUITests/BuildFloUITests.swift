@@ -81,4 +81,23 @@ final class BuildFloUITests: XCTestCase {
         attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }
 
+    func testGanttNavigationAndDetails() {
+        app.tabBars.buttons["Projects"].tap()
+        let project = app.buttons["project.demo-project-riverside"]; XCTAssertTrue(project.waitForExistence(timeout: 15)); project.tap()
+        app.buttons["project.gantt"].tap()
+        let activity = app.buttons["gantt.row.activity-demo-schedule-foundation"]
+        XCTAssertTrue(activity.waitForExistence(timeout: 10))
+        capture("gantt-phone")
+        activity.tap(); XCTAssertTrue(app.staticTexts["Critical activity"].waitForExistence(timeout: 5)); app.buttons["Done"].tap()
+        app.segmentedControls.buttons["Months"].tap()
+        let before = app.staticTexts["gantt.range"].label
+        app.buttons["Next period"].tap(); XCTAssertNotEqual(app.staticTexts["gantt.range"].label, before)
+        app.buttons["gantt.today"].tap(); app.segmentedControls.buttons["Weeks"].tap()
+        capture("gantt-today")
+        let undated = app.buttons["gantt.unscheduled.task-demo-task-permit"]
+        for _ in 0..<8 { if undated.isHittable { break }; app.swipeUp() }
+        XCTAssertTrue(undated.isHittable); undated.tap(); app.buttons["Open task"].tap()
+        XCTAssertTrue(app.buttons["task.complete"].waitForExistence(timeout: 5))
+    }
+
 }

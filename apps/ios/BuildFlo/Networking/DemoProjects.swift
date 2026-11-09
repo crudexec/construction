@@ -46,6 +46,12 @@ import Foundation
             if parts.count == 3 {
                 if method == "PUT" { projects[index].merge(body ?? [:]) { _, new in new }; if let b = projects[index]["budget"] as? String { projects[index]["budget"] = Double(b) } }
                 output = expandedProject(projects[index])
+            } else if parts[3] == "schedule" {
+                output = ["activities": id == "demo-project-riverside" ? [
+                    ["id": "demo-schedule-site", "activityId": "SITE-010", "name": "Site preparation", "status": "COMPLETED", "percentComplete": 100, "plannedStart": "2026-10-02", "plannedFinish": "2026-10-16", "actualStart": "2026-10-02", "actualFinish": "2026-10-15", "isCritical": false],
+                    ["id": "demo-schedule-foundation", "activityId": "STR-020", "name": "Foundations & groundworks", "status": "IN_PROGRESS", "percentComplete": 45, "plannedStart": "2026-10-19", "plannedFinish": "2026-11-20", "isCritical": true],
+                    ["id": "demo-schedule-frame", "activityId": "STR-030", "name": "Structural frame", "status": "NOT_STARTED", "percentComplete": 0, "plannedStart": "2026-11-23", "plannedFinish": "2026-12-18", "isCritical": false]
+                ] as [[String: Any]] : []]
             } else if parts[3] == "tasks" {
                 if method == "POST" { var t = body ?? [:]; t["id"] = UUID().uuidString; t["status"] = "TODO"; t["cardId"] = id; tasks.insert(t, at: 0); output = expandedTask(t) }
                 else { output = tasks.filter { $0["cardId"] as? String == id }.map(expandedTask) }
