@@ -6,6 +6,7 @@ struct APIError: LocalizedError {
     var errorDescription: String? { message }
 }
 @MainActor final class APIClient {
+    static let productionURL = URL(string: "https://buildfloapp.com")!
     let baseURL: URL
     let session: URLSession
     var token: String?
@@ -25,7 +26,9 @@ struct APIError: LocalizedError {
         #endif
         var request = URLRequest(url: endpoint(path, query: query)); request.httpMethod = method
         if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body); request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
-        return try JSONDecoder().decode(T.self, from: await send(request))
+        let data = try await send(request)
+        do { return try JSONDecoder().decode(T.self, from: data) }
+        catch { throw APIError(message: "BuildFlo returned a response this app couldn't read. Please update the app or contact support.") }
     }
     func send(_ original: URLRequest) async throws -> Data {
         var request = original; request.timeoutInterval = 30
@@ -37,7 +40,10 @@ struct APIError: LocalizedError {
         if http.statusCode == 401 && sentToken != nil && token == sentToken { expired?(); throw APIError(message: "Your session has expired. Please sign in again.", status: 401) }
         guard (200..<300).contains(http.statusCode) else {
             let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["error"] as? String
-            throw APIError(message: message ?? "Couldn't complete the request. Please try again.", status: http.statusCode)
+            let fallback = http.statusCode == 404
+                ? "This service wasn't found on \(baseURL.host ?? "the server"). Please update the app or contact support."
+                : "Couldn't complete the request (HTTP \(http.statusCode)). Please try again."
+            throw APIError(message: message ?? fallback, status: http.statusCode)
         }
         return data
     }

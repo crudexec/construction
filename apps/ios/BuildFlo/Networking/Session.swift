@@ -24,7 +24,7 @@ struct KeychainStore {
     let api: APIClient
     let keychain: KeychainStore
     init() {
-        var url = URL(string: "https://buildflowapp.com")!
+        var url = APIClient.productionURL
         #if DEBUG
         if let index = CommandLine.arguments.firstIndex(of: "--api-url"), CommandLine.arguments.count > index + 1,
            let custom = URL(string: CommandLine.arguments[index + 1]), custom.scheme == "https" || (custom.scheme == "http" && ["127.0.0.1", "localhost"].contains(custom.host ?? "")) { url = custom }

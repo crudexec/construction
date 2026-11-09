@@ -10,3 +10,15 @@ Validated on this Intel Mac with Xcode 15.2, Swift 5.9.2 and the iOS 17.2 simula
 - Independent native design review: **ship**. Final iPhone light, dark with large Dynamic Type, asset detail, and portrait iPad captures were reviewed. The adaptive sidebar follows native iPad behavior. Screenshots are retained locally in `.impeccable/review/` and excluded from Git.
 
 Physical-device signing, TestFlight distribution and a Release archive have not been verified. The Debug simulator icon workaround is described in README.md; device and Release configurations retain the regular asset catalog.
+
+## Vendors and production sign-in update
+
+- Corrected the production origin to `https://buildfloapp.com`. A credential-free empty login request from the iOS simulator returned the expected HTTP 400 validation error; the former `buildflowapp.com` host returned a Vercel 404. Actual customer passwords were not used.
+- Eight unit tests passed, including login decoding/error messages, vendor edit preservation/demo isolation, and calendar-date formatting across device time zones.
+- Five UI flows passed across focused runs: asset issue reporting, asset filter/create, asset requests, vendor creation, and vendor contact/comment creation. A multiline comment interaction was corrected with native TextEditor focus. A competing app interrupted an asset test on the shared simulator; that test passed on the dedicated BuildFlo simulator.
+- Real API roundtrip passed against a disposable local PostgreSQL database: vendor create/list/edit/delete, contract-date preservation, contacts, comments, and the existing asset workflows. Temporary test data was cleaned up.
+- Signed physical-device build passed with the documented local PNG-icon workaround. No backend changes or database migrations are required.
+
+The updated signed app was installed and launched on the connected iPad Pro after these changes.
+
+Independent Vendors visual review: **ship**, with no material fixes. Reviewed phone directory in light and dark/large text, phone detail and sign-in, and the final tablet detail showing corrected calendar dates. Existing native design tokens were preserved.

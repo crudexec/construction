@@ -53,11 +53,64 @@ final class StubProtocol: URLProtocol {
         let issues: [Issue] = try await api.request("api/assets/demo-excavator/issues")
         XCTAssertEqual(issues.first?.id, created.id)
     }
+    func testProductionLoginURLAndResponseContract() async throws {
+        XCTAssertEqual(APIClient.productionURL.absoluteString, "https://buildfloapp.com")
+        let api = client()
+        StubProtocol.respond = { request in
+            XCTAssertEqual(request.url?.path, "/api/auth/login"); XCTAssertEqual(request.httpMethod, "POST")
+            return (200, Data(#"{"token":"signed-token","user":{"id":"u","email":"user@example.test","firstName":"Alex","lastName":"Morgan","role":"STAFF","company":{"id":"c","name":"Test company","currency":null,"status":"ACTIVE"}}}"#.utf8))
+        }
+        let login: LoginResponse = try await api.request("api/auth/login", method: "POST", body: ["email": "user@example.test", "password": "synthetic"])
+        XCTAssertEqual(login.user.company.name, "Test company"); XCTAssertEqual(login.token, "signed-token")
+        StubProtocol.respond = { _ in (404, Data("NOT_FOUND".utf8)) }
+        do { let _: LoginResponse = try await api.request("api/auth/login", method: "POST"); XCTFail("Expected host error") }
+        catch { XCTAssertTrue(error.localizedDescription.contains("buildflo.example.test")); XCTAssertTrue(error.localizedDescription.contains("wasn't found")) }
+    }
+    func testVendorEditingPreservesDatesAndDemoFlowsStayOffline() async throws {
+        let api = client(); api.demo = DemoTransport()
+        StubProtocol.respond = { _ in XCTFail("Demo must stay offline"); return (500, Data()) }
+        let vendor: Vendor = try await api.request("api/vendors/demo-vendor-north")
+        var draft = VendorDraft(vendor); draft.companyName = "Updated Northline"
+        XCTAssertEqual(draft.body["contractStartDate"] as? String, vendor.contractStartDate)
+        XCTAssertEqual(draft.body["contractEndDate"] as? String, vendor.contractEndDate)
+        XCTAssertNil(draft.body["tagIds"], "Basic edits must not replace service tags")
+        let edited: Vendor = try await api.request("api/vendors/\(vendor.id)", method: "PUT", body: draft.body)
+        XCTAssertEqual(edited.companyName, "Updated Northline")
+        let contact: VendorContact = try await api.request("api/vendors/\(vendor.id)/contacts", method: "POST", body: ["firstName": "Casey", "lastName": "Lane"])
+        let contacts: [VendorContact] = try await api.request("api/vendors/\(vendor.id)/contacts")
+        XCTAssertTrue(contacts.contains { $0.id == contact.id })
+        let comment: VendorComment = try await api.request("api/vendors/\(vendor.id)/comments", method: "POST", body: ["content": "Site visit confirmed", "isPrivate": true])
+        let _: VendorComment = try await api.request("api/vendors/\(vendor.id)/comments", method: "POST", body: ["content": "See you there", "parentId": comment.id])
+        let comments: [VendorComment] = try await api.request("api/vendors/\(vendor.id)/comments")
+        XCTAssertEqual(comments.first?.replies?.count, 1); XCTAssertEqual(comments.first?.isPrivate, true)
+    }
+    func testContractDatesDoNotShiftWithDeviceTimeZone() {
+        let locale = Locale(identifier: "en_US")
+        XCTAssertEqual(calendarDateLabel("2026-01-01T00:00:00.000Z", locale: locale), "Jan 1, 2026")
+        XCTAssertEqual(calendarDateLabel("2027-01-01T00:00:00.000Z", locale: locale), "Jan 1, 2027")
+        XCTAssertEqual(calendarDateLabel(nil, locale: locale), "—")
+        XCTAssertEqual(calendarDateLabel("not-a-date", locale: locale), "—")
+    }
     func testLocalAPIRoundTrip() async throws {
         guard ProcessInfo.processInfo.environment["BUILDFLO_LIVE_API"] == "YES" else { throw XCTSkip("Run scripts/api-smoke.cjs for the disposable local API test") }
+        let production = APIClient(baseURL: APIClient.productionURL)
+        do { let _: LoginResponse = try await production.request("api/auth/login", method: "POST", body: [:]); XCTFail("Empty credentials should fail validation") }
+        catch let error as APIError { XCTAssertEqual(error.status, 400); XCTAssertEqual(error.message, "Email and password are required") }
         let api = APIClient(baseURL: URL(string: "http://127.0.0.1:3012")!)
         let login: LoginResponse = try await api.request("api/auth/login", method: "POST", body: ["email": "native-ios-smoke@example.test", "password": "disposable-native-test-only"])
         api.token = login.token
+        let vendor: Vendor = try await api.request("api/vendors", method: "POST", body: ["name": "Native Tester", "companyName": "Native vendor test", "type": "SUPPLY", "contractStartDate": "2026-01-01T00:00:00.000Z", "contractEndDate": "2027-01-01T00:00:00.000Z"])
+        let directory: [Vendor] = try await api.request("api/vendors"); XCTAssertTrue(directory.contains { $0.id == vendor.id })
+        var vendorDraft = VendorDraft(vendor); vendorDraft.phone = "206-555-0100"
+        let updatedVendor: Vendor = try await api.request("api/vendors/\(vendor.id)", method: "PUT", body: vendorDraft.body)
+        XCTAssertEqual(updatedVendor.contractStartDate, vendor.contractStartDate); XCTAssertEqual(updatedVendor.contractEndDate, vendor.contractEndDate)
+        let contact: VendorContact = try await api.request("api/vendors/\(vendor.id)/contacts", method: "POST", body: ["firstName": "Casey", "lastName": "Lane", "isPrimary": true])
+        let _: VendorContact = try await api.request("api/vendors/\(vendor.id)/contacts/\(contact.id!)", method: "PUT", body: ["position": "Coordinator"])
+        let contacts: [VendorContact] = try await api.request("api/vendors/\(vendor.id)/contacts"); XCTAssertEqual(contacts.first?.position, "Coordinator")
+        let _: VendorComment = try await api.request("api/vendors/\(vendor.id)/comments", method: "POST", body: ["content": "Local native test", "isPrivate": true])
+        let comments: [VendorComment] = try await api.request("api/vendors/\(vendor.id)/comments"); XCTAssertEqual(comments.first?.content, "Local native test")
+        let _: MessageResponse = try await api.request("api/vendors/\(vendor.id)/contacts/\(contact.id!)", method: "DELETE")
+        let _: VendorDeletion = try await api.request("api/vendors/\(vendor.id)", method: "DELETE")
         let created: Asset = try await api.request("api/assets", method: "POST", body: ["name": "Native smoke excavator", "type": "EQUIPMENT", "equipmentId": "NATIVE-001", "status": "AVAILABLE"])
         let page: AssetPage = try await api.request("api/assets", query: [.init(name: "page", value: "1"), .init(name: "pageSize", value: "25"), .init(name: "search", value: "NATIVE-001")])
         XCTAssertEqual(page.data.first?.id, created.id)

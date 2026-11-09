@@ -1,14 +1,14 @@
 # BuildFlo for iPhone and iPad
 
-A native SwiftUI asset app using BuildFlo's existing company-scoped API. iOS/iPadOS 17 or later, Xcode 15.2 or later. No third-party runtime packages and no web views.
+A native SwiftUI app for assets and vendors using BuildFlo's existing company-scoped API. iOS/iPadOS 17 or later, Xcode 15.2 or later. No third-party runtime packages and no web views.
 
 ## Open and run
 
 1. Open `apps/ios/BuildFlo.xcodeproj` in Xcode.
 2. Choose the **BuildFlo** scheme and an iPhone or iPad simulator, then press **Run**.
-3. Sign in with an existing BuildFlo account, or choose **Explore demo assets** in a Debug build.
+3. Sign in with an existing BuildFlo account, or choose **Explore demo** in a Debug build.
 
-The API defaults to `https://buildflowapp.com`. Signing in uses the real service: actions after sign-in update your company's records. Demo mode uses labeled in-memory sample records, never makes network requests, and resets when you leave/relaunch. Demo access is excluded from Release builds.
+The API defaults to `https://buildfloapp.com`. Signing in uses the real service: actions after sign-in update your company's records. Demo mode uses labeled in-memory sample records, never makes network requests, and resets when you leave/relaunch. Demo access is excluded from Release builds.
 
 For a physical device, choose your Apple development team under Signing & Capabilities and select the device. A distributable IPA/TestFlight release still requires your Apple signing team, provisioning, and App Store setup; none are embedded here.
 
@@ -23,6 +23,12 @@ For a physical device, choose your Apple development team under Signing & Capabi
 - Asset requests: paginated history and submission for available assets.
 - Meter reading history and new readings.
 - Photos and documents: system photo/file pickers, multiple uploads, 10 MB/file, up to 10 files per selection, failed-file retry, iPad file dropping, Quick Look preview, and confirmed deletion. Photos selected from the library are encoded as JPEG. Preview files are held temporarily and removed when leaving the attachment screen.
+
+## Vendors
+
+The Vendors tab includes directory search and activity/type/trade filters; vendor profiles; create/edit/remove; contact create/edit/remove with primary/billing flags; and comments, replies and admin-only visibility. Profiles also show existing service tags, project assignments and reviews. The API decides whether removal deletes a vendor or makes a linked vendor inactive; the app reports that result. Basic edits preserve contract dates and service tags.
+
+The existing vendor directory API returns an array, so vendor search/filtering happens locally after loading. Asset pagination remains server-side. Contracts, procurement, vendor files, review authoring, service-tag administration and portal management open through the vendor web page rather than being duplicated in this release.
 
 ## Scope of this first release
 
@@ -58,11 +64,13 @@ BUILDFLO_SIMULATOR_ID=<your-booted-simulator-UDID> \
 node apps/ios/scripts/api-smoke.cjs
 ```
 
-The integration fixture credentials are synthetic and created/deleted by the script; they are not application credentials. Do not run the seeder against production. Network tests cover bearer headers, pagination, expired sessions, validation messages, file-origin protection, multipart upload/size limits and demo isolation. UI tests exercise reporting, requests and filter/create flows.
+The integration fixture credentials are synthetic and created/deleted by the script; they are not application credentials. Do not run the seeder against production. Network tests cover bearer headers, pagination, expired sessions, validation messages, file-origin protection, multipart upload/size limits and demo isolation. Use a dedicated simulator when another project is running UI automation; competing apps can steal focus. UI tests exercise asset reporting, requests and filter/create flows, plus vendor creation, contacts and comments. The local API integration also checks vendor CRUD, contract-date preservation, contacts/comments and a credential-free validation request to the production sign-in endpoint.
 
 Debug launch arguments (Edit Scheme → Run → Arguments):
 
 - `--demo`: enter the isolated sample workspace.
+- `--demo --demo-vendors`: open the Vendors tab with sample records.
+- `--demo --demo-vendors --demo-vendor-detail`: open the sample electrical vendor.
 - `--demo --demo-detail`: open the sample excavator, useful for iPad previews.
 - `--api-url http://127.0.0.1:3012`: use the local server from a simulator. Only loopback HTTP or HTTPS is accepted; Release ignores this argument.
 
@@ -77,3 +85,9 @@ The Xcode project is committed: no generator is needed to open it. Optional rege
 Start with this README, PRODUCT.md, DESIGN.md and `.impeccable/assets-brief.md`. Preserve company isolation and the existing API contracts. Add an endpoint only after checking its current implementation in `src/app/api`. Keep pagination on the server. Keep demo behavior behind DEBUG and never add production credentials. Changes are on `feature/native-ios-assets`; push/merge only when requested.
 
 Apple references: [NavigationSplitView](https://developer.apple.com/documentation/swiftui/navigationsplitview), [native search](https://developer.apple.com/documentation/swiftui/adding-a-search-interface-to-your-app), [PhotosPicker](https://developer.apple.com/documentation/photosui/photospicker).
+
+## Production sign-in and device installation
+
+The deployed API is **buildfloapp.com** (no “w”). The original native build mistakenly used buildflowapp.com, which returned a Vercel 404. The corrected origin also selects its own Keychain account, so credentials/tokens are not migrated between hosts. Sign-in displays the destination host; JSON server errors are preserved, and a non-JSON 404 names the unavailable host. No customer credentials are used in tests.
+
+On this development Mac, the asset-catalog helper also failed during the physical-device build. For a local development install only, pass `EXCLUDED_SOURCE_FILE_NAMES=Assets.xcassets ASSETCATALOG_COMPILER_APPICON_NAME=` to xcodebuild to use the existing PNG icons. Pass your `DEVELOPMENT_TEAM` and `-allowProvisioningUpdates` for signing. The source project's normal device/Release configuration still uses the catalog. Installation with `xcrun devicectl device install app` requires the connected iPad to be unlocked.

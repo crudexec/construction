@@ -15,8 +15,8 @@ struct SignInView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         Image(systemName: "building.2.crop.circle.fill").font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
                         Text("BuildFlo").font(.largeTitle.bold())
-                        Text("Your equipment.\nReady for the next job.").font(.title2.weight(.semibold))
-                        Text("Sign in to find assets, report issues and keep your team moving.").foregroundStyle(.secondary)
+                        Text("Your team.\nReady for the next job.").font(.title2.weight(.semibold))
+                        Text("Find assets, manage vendors and keep your team moving.").foregroundStyle(.secondary)
                     }.padding(.vertical, 20)
                 }.listRowBackground(Color.clear)
                 Section("Company account") {
@@ -26,9 +26,9 @@ struct SignInView: View {
                 if let message = error ?? session.notice { Section { ErrorNotice(message: message) } }
                 Section {
                     Button(action: login) { HStack { Spacer(); if busy { ProgressView() }; Text(busy ? "Signing in…" : "Sign in").fontWeight(.semibold); Spacer() }.frame(minHeight: 44) }.disabled(busy || email.trimmed.isEmpty || password.isEmpty).accessibilityIdentifier("login.submit")
-                } footer: { Text("Use the account from your company invitation. Contact your administrator if you need access.") }
+                } footer: { Text("Connects to \(session.api.baseURL.host ?? "BuildFlo"). Use the account from your company invitation.") }
                 #if DEBUG
-                Section { Button("Explore demo assets") { session.startDemo() }.accessibilityIdentifier("login.demo") } footer: { Text("Sample data only. Changes in demo mode are never sent to a company.") }
+                Section { Button("Explore demo") { session.startDemo() }.accessibilityIdentifier("login.demo") } footer: { Text("Sample data only. Changes in demo mode are never sent to a company.") }
                 #endif
             }.frame(maxWidth: 650).frame(maxWidth: .infinity).background(Color(uiColor: .systemGroupedBackground))
         }

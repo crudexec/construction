@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-09T02:02:06.823902+00:00",
+  "generatedAt": "2026-11-09T04:22:26.169753+00:00",
   "title": "Design System: BuildFlo for iOS",
   "extensions": {
     "colorMeta": {
@@ -40,11 +40,11 @@
       },
       "title": {
         "displayName": "Title",
-        "purpose": ".title2.bold(): asset and issue detail titles; sign-in supporting statement uses semibold."
+        "purpose": ".title2.bold(): asset, vendor and issue detail titles; the sign-in “Your team. Ready for the next job.” statement uses semibold, while its supporting line uses default secondary text."
       },
       "headline": {
         "displayName": "Headline",
-        "purpose": ".headline: list names and activity headings."
+        "purpose": ".headline: asset names, vendor company names, contact names and activity headings."
       },
       "body": {
         "displayName": "Body",
@@ -102,6 +102,13 @@
       "css": ".ds-nav { font: -apple-system-body; } .ds-nav a { color: LinkText; } .ds-nav a:hover { text-decoration-thickness: 2px; } .ds-nav a:focus-visible { outline: auto; } .ds-nav a:active { opacity: .7; }"
     },
     {
+      "name": "Workspace navigation",
+      "kind": "nav",
+      "description": "Illustrative browser translation of the shared Assets/Vendors TabView. Each native tab owns a balanced NavigationSplitView; the platform owns tab appearance, compact push navigation and iPad adaptation.",
+      "html": "<nav class=\"ds-workspace-nav\" aria-label=\"Workspace\"><a href=\"#assets\">Assets</a><a href=\"#vendors\" aria-current=\"page\">Vendors</a></nav>",
+      "css": ".ds-workspace-nav { display: flex; gap: 14px; font: -apple-system-body; } .ds-workspace-nav a { color: LinkText; } .ds-workspace-nav [aria-current] { font-weight: 600; } .ds-workspace-nav a:hover { text-decoration-thickness: 2px; } .ds-workspace-nav a:focus-visible { outline: auto; } .ds-workspace-nav a:active { opacity: .7; }"
+    },
+    {
       "name": "Asset row",
       "kind": "custom",
       "refersTo": "asset-row",
@@ -116,15 +123,36 @@
       "description": "Illustrative status structure using original inline SVG, not an SF Symbol export. Native implementation uses caption/medium, primary text and semantic green/blue/orange/red/secondary only on the icon. Browser green is a preview approximation.",
       "html": "<span class=\"ds-status\"><svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"7\" fill=\"currentColor\"/><path d=\"m4 8 3 3 5-6\" fill=\"none\" stroke=\"Canvas\" stroke-width=\"1.5\"/></svg>Available</span>",
       "css": ".ds-status { display: inline-flex; align-items: baseline; color: CanvasText; font: -apple-system-caption1; font-weight: 500; } .ds-status svg { color: green; align-self: center; }"
+    },
+    {
+      "name": "Vendor row",
+      "kind": "custom",
+      "description": "Illustrative company-first hierarchy from VendorRow. Reuses the existing native row geometry and system typography; activity is text plus an SF Symbol, without a custom status color. Browser preview omits the decorative SF Symbol.",
+      "html": "<div class=\"ds-vendor-row\"><strong>Northline Electrical</strong><span class=\"ds-vendor-contact\">Jordan Lee</span><span class=\"ds-vendor-meta\">Electrical</span><span class=\"ds-vendor-meta\">Active</span></div>",
+      "css": ".ds-vendor-row { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; color: CanvasText; font: -apple-system-body; } .ds-vendor-contact { font: -apple-system-subheadline; } .ds-vendor-meta { font: -apple-system-caption1; }"
+    },
+    {
+      "name": "Vendor contact links",
+      "kind": "custom",
+      "description": "Illustrative translation of native ContactLink. Phone, email and website labels wrap; native SF Symbols identify the action. Invalid website destinations remain selectable text in the implementation.",
+      "html": "<div class=\"ds-contact-links\"><a href=\"tel:+15550101000\">+1 555 010 1000</a><a href=\"mailto:contact@example.com\">contact@example.com</a></div>",
+      "css": ".ds-contact-links { display: flex; flex-direction: column; gap: 6px; font: -apple-system-body; } .ds-contact-links a { color: LinkText; overflow-wrap: anywhere; } .ds-contact-links a:hover { text-decoration-thickness: 2px; } .ds-contact-links a:focus-visible { outline: auto; } .ds-contact-links a:active { opacity: .7; }"
+    },
+    {
+      "name": "Vendor comment composer",
+      "kind": "input",
+      "description": "Illustrative translation of the native TextEditor in the Message Form section, with a local 140 pt minimum height and focus on appearance. Native Cancel/Post toolbar, privacy toggle, reply context and keyboard behavior remain system-owned; this preview is not a layout contract.",
+      "html": "<label class=\"ds-comment-composer\">Message<textarea aria-label=\"Message\"></textarea></label>",
+      "css": ".ds-comment-composer { display: flex; flex-direction: column; font: -apple-system-body; color: CanvasText; } .ds-comment-composer textarea { font: inherit; color: CanvasText; background: Field; min-height: 140px; } .ds-comment-composer textarea:hover { border-color: Highlight; } .ds-comment-composer textarea:focus-visible { outline: auto; }"
     }
   ],
   "narrative": {
     "northStar": "Modern native asset work",
-    "overview": "BuildFlo for iOS follows the user-pinned direction \u201cmodern design, native ui.\u201d Native SwiftUI supplies the structure and interaction; BuildFlo\u2019s blue identity appears through the system blue tint and an original blue asset-cube app icon. This is a code-led extension of the existing identity, with no concept seed or approved visual comp.\n\nEquipment identifiers, readable names and status words carry the hierarchy. Grouped surfaces, restrained metadata and focused sheets keep asset work familiar on iPhone and iPad. The system described here belongs only to apps/ios; the web design system remains separate.",
+    "overview": "BuildFlo for iOS follows the user-pinned direction “modern design, native ui.” Native SwiftUI supplies the structure and interaction; BuildFlo’s blue identity appears through the system blue tint and an original blue asset-cube app icon. This is a code-led extension of the existing identity, with no concept seed or approved visual comp.\n\nEquipment identifiers, readable names and status words carry the asset hierarchy. Vendor rows lead with the company name, followed by contact, trade and activity. Grouped surfaces, restrained metadata and focused sheets keep both directories familiar on iPhone and iPad. The system described here belongs only to apps/ios; the web design system remains separate.",
     "keyCharacteristics": [
-      "Native navigation, grouped lists and focused forms.",
+      "Native Assets and Vendors tabs, grouped lists and focused forms.",
       "System text styles, semantic colors and SF Symbols.",
-      "Equipment identifier above the asset name.",
+      "Equipment identifier above the asset name; company name leads vendor rows.",
       "Adaptive iPhone hierarchy and iPad list/detail split."
     ],
     "rules": [
@@ -137,15 +165,15 @@
     "dos": [
       "Do use SwiftUI text styles so Dynamic Type remains active.",
       "Do keep status words in .primary and apply semantic status color to the icon.",
-      "Do retain the identifier-first asset hierarchy and descriptive accessibility labels.",
+      "Do retain the identifier-first asset hierarchy, company-first vendor hierarchy and descriptive accessibility labels.",
       "Do use system forms, pickers, sheets and confirmation dialogs for their existing jobs.",
       "Do preserve system light/dark appearance and let native navigation govern adaptive layout."
     ],
     "donts": [
-      "Don\u2019t replace semantic system colors with the app-icon RGB value.",
-      "Don\u2019t communicate asset status through color alone.",
-      "Don\u2019t introduce fixed text sizes, bespoke navigation bars or custom card shadows into these native patterns.",
-      "Don\u2019t treat HTML documentation previews as simulator evidence or native layout specifications."
+      "Don’t replace semantic system colors with the app-icon RGB value.",
+      "Don’t communicate asset status through color alone.",
+      "Don’t introduce fixed text sizes, bespoke navigation bars or custom card shadows into these native patterns.",
+      "Don’t treat HTML documentation previews as simulator evidence or native layout specifications."
     ]
   }
 }
