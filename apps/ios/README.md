@@ -1,0 +1,79 @@
+# BuildFlo for iPhone and iPad
+
+A native SwiftUI asset app using BuildFlo's existing company-scoped API. iOS/iPadOS 17 or later, Xcode 15.2 or later. No third-party runtime packages and no web views.
+
+## Open and run
+
+1. Open `apps/ios/BuildFlo.xcodeproj` in Xcode.
+2. Choose the **BuildFlo** scheme and an iPhone or iPad simulator, then press **Run**.
+3. Sign in with an existing BuildFlo account, or choose **Explore demo assets** in a Debug build.
+
+The API defaults to `https://buildflowapp.com`. Signing in uses the real service: actions after sign-in update your company's records. Demo mode uses labeled in-memory sample records, never makes network requests, and resets when you leave/relaunch. Demo access is excluded from Release builds.
+
+For a physical device, choose your Apple development team under Signing & Capabilities and select the device. A distributable IPA/TestFlight release still requires your Apple signing team, provisioning, and App Store setup; none are embedded here.
+
+## Included
+
+- Sign-in, Keychain-backed sessions, sign-out and expired-session recovery.
+- Server-side asset search, paging (25 rows), sorting, multi-status filters, company types and categories; retired assets hidden by default.
+- Native iPhone navigation and iPad split view; system dark mode, Dynamic Type, SF Symbols, and standard controls.
+- Asset details: location, assignment, identity, purchase, notes and latest service records.
+- Basic asset create/edit, company-defined types and statuses, and confirmed deletion for admins.
+- Asset issues: list, report with required hours/miles, read/add comments and update status using existing server permissions/routing.
+- Asset requests: paginated history and submission for available assets.
+- Meter reading history and new readings.
+- Photos and documents: system photo/file pickers, multiple uploads, 10 MB/file, up to 10 files per selection, failed-file retry, iPad file dropping, Quick Look preview, and confirmed deletion. Photos selected from the library are encoded as JPEG. Preview files are held temporarily and removed when leaving the attachment screen.
+
+## Scope of this first release
+
+Advanced financial/custom-field editing, project/person assignment, request approval/return, service scheduling/editing, work orders, imports, QR scanning, Assist, feedback and platform administration remain in the web app. Service history currently shows the API's latest 20 entries with a visible explanation at that limit. This app does not offer offline writes, push notifications or background sync. Server checks remain authoritative; UI affordances do not replace authorization.
+
+## Architecture
+
+- `Models/Models.swift`: Codable API contracts; optional detail relations also support lightweight list responses.
+- `Networking/APIClient.swift`: URLSession, bearer authentication, server errors, paginated queries, same-origin attachment preview, multipart uploads. Tokens never go in URLs.
+- `Networking/Session.swift`: Keychain storage with WhenUnlockedThisDeviceOnly protection; company/session reset.
+- `Networking/DemoTransport.swift`: Debug-only, isolated in-memory sample API.
+- `Views/AssetBrowser.swift`: cancellable/debounced queries and native filtering.
+- Detail/activity/editor/attachment views: focused forms and async loading/error states.
+
+No web/backend source or database migration is required for this feature. All development changes live under `apps/ios`.
+
+## Verification
+
+Run unit and demo UI tests:
+
+```sh
+xcodebuild -project apps/ios/BuildFlo.xcodeproj -scheme BuildFlo \
+  -destination 'platform=iOS Simulator,name=iPhone 15' \
+  -parallel-testing-enabled NO test
+```
+
+The API integration test is skipped in a normal run. `scripts/api-smoke.cjs` creates a disposable local company/user, runs `testLocalAPIRoundTrip` in the iOS simulator against localhost:3012, and cleans up. Both database and API are restricted to loopback. It must be pointed at a disposable local database that the local Next.js server also uses. The existing migration history isn't a full empty-database baseline: initialize a fresh test DB from `prisma/schema.prisma` using `prisma db push` **only on that disposable local database**, not on a deployed server.
+
+```sh
+# First start the web app on port 3012 against the disposable database.
+ASSET_SETTINGS_TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:55439/buildflo_ai_test \
+BUILDFLO_SIMULATOR_ID=<your-booted-simulator-UDID> \
+node apps/ios/scripts/api-smoke.cjs
+```
+
+The integration fixture credentials are synthetic and created/deleted by the script; they are not application credentials. Do not run the seeder against production. Network tests cover bearer headers, pagination, expired sessions, validation messages, file-origin protection, multipart upload/size limits and demo isolation. UI tests exercise reporting, requests and filter/create flows.
+
+Debug launch arguments (Edit Scheme → Run → Arguments):
+
+- `--demo`: enter the isolated sample workspace.
+- `--demo --demo-detail`: open the sample excavator, useful for iPad previews.
+- `--api-url http://127.0.0.1:3012`: use the local server from a simulator. Only loopback HTTP or HTTPS is accepted; Release ignores this argument.
+
+## Toolchain note
+
+This Intel development Mac has Xcode 15.2 and iOS 17.2 simulators. Its Apple asset-catalog simulator helper fails signature validation. Debug simulator builds therefore exclude the icon catalog and use bundled PNG fallback icons. Device and Release builds retain the regular 1024px icon catalog. No Apple tools or system security settings were modified. The icon is an original geometric asset-cube mark generated by `scripts/generate_icon.swift`; SF Symbols are supplied by iOS.
+
+The Xcode project is committed: no generator is needed to open it. Optional regeneration uses `scripts/generate_project.rb` with Ruby `xcodeproj` 1.24.0 and CFPropertyList 3.0.6. The project uses native SDK UI; adopting newer iOS-specific visual APIs requires a newer Xcode SDK rather than recreating them with custom controls.
+
+## Continuing with another agent
+
+Start with this README, PRODUCT.md, DESIGN.md and `.impeccable/assets-brief.md`. Preserve company isolation and the existing API contracts. Add an endpoint only after checking its current implementation in `src/app/api`. Keep pagination on the server. Keep demo behavior behind DEBUG and never add production credentials. Changes are on `feature/native-ios-assets`; push/merge only when requested.
+
+Apple references: [NavigationSplitView](https://developer.apple.com/documentation/swiftui/navigationsplitview), [native search](https://developer.apple.com/documentation/swiftui/adding-a-search-interface-to-your-app), [PhotosPicker](https://developer.apple.com/documentation/photosui/photospicker).

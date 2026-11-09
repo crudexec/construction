@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-09T02:02:06.823902+00:00",
+  "title": "Design System: BuildFlo for iOS",
+  "extensions": {
+    "colorMeta": {
+      "app-icon-blue": {
+        "role": "primary",
+        "displayName": "App-icon blue (synthesized preview ramp; not UI tokens)",
+        "tonalRamp": [
+          "oklch(15% 0.20 263)",
+          "oklch(27% 0.20 263)",
+          "oklch(38% 0.20 263)",
+          "oklch(50% 0.20 263)",
+          "oklch(61% 0.20 263)",
+          "oklch(73% 0.20 263)",
+          "oklch(84% 0.20 263)",
+          "oklch(95% 0.20 263)"
+        ]
+      },
+      "app-icon-mark": {
+        "role": "neutral",
+        "displayName": "App-icon white (synthesized preview ramp; not UI tokens)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(27% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": ".largeTitle.bold(): sign-in wordmark; system navigation title is separately owned by NavigationSplitView."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": ".title2.bold(): asset and issue detail titles; sign-in supporting statement uses semibold."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": ".headline: list names and activity headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default native body: text, fields and content; size follows Dynamic Type."
+      },
+      "subheadline": {
+        "displayName": "Subheadline",
+        "purpose": ".subheadline: supporting detail and notices; count uses semibold."
+      },
+      "footnote": {
+        "displayName": "Footnote",
+        "purpose": ".footnote: attachment and request guidance."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": ".caption: secondary metadata."
+      },
+      "status": {
+        "displayName": "Status",
+        "purpose": ".caption.weight(.medium): primary status text, colored symbol."
+      },
+      "identifier": {
+        "displayName": "Identifier",
+        "purpose": ".caption.weight(.semibold): secondary list identifier."
+      },
+      "detail-identifier": {
+        "displayName": "Detail Identifier",
+        "purpose": ".subheadline.monospaced().weight(.medium): selectable detail identifier."
+      }
+    },
+    "shadows": [],
+    "motion": [],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Native action",
+      "kind": "button",
+      "description": "Illustrative browser translation of a native Button; iOS owns actual appearance and focus. Sign-in/retry/load-more request a 44 pt minimum height.",
+      "html": "<button class=\"ds-action\">Try again</button>",
+      "css": ".ds-action { font: inherit; color: Highlight; min-height: 44px; } .ds-action:hover { text-decoration: underline; } .ds-action:focus-visible { outline: auto; } .ds-action:active { opacity: .7; }"
+    },
+    {
+      "name": "Native text field",
+      "kind": "input",
+      "description": "Illustrative browser translation of a native TextField inside Form; native geometry, keyboard and focus are system-owned.",
+      "html": "<label class=\"ds-field\">Asset name <input aria-label=\"Asset name\" placeholder=\"Asset name (required)\"></label>",
+      "css": ".ds-field { font: -apple-system-body; color: CanvasText; } .ds-field input { font: inherit; color: CanvasText; background: Field; } .ds-field input:hover { border-color: Highlight; } .ds-field input:focus-visible { outline: auto; }"
+    },
+    {
+      "name": "Asset navigation",
+      "kind": "nav",
+      "description": "Illustrative browser translation of NavigationLink; actual iPhone push and balanced iPad split are provided by NavigationSplitView.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Asset navigation\"><a href=\"#asset-details\">Asset details</a></nav>",
+      "css": ".ds-nav { font: -apple-system-body; } .ds-nav a { color: LinkText; } .ds-nav a:hover { text-decoration-thickness: 2px; } .ds-nav a:focus-visible { outline: auto; } .ds-nav a:active { opacity: .7; }"
+    },
+    {
+      "name": "Asset row",
+      "kind": "custom",
+      "refersTo": "asset-row",
+      "description": "Illustrative text hierarchy from AssetRow, without duplicating SF Symbols in the browser. Native text styles and list selection remain authoritative.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-id\">EQ-1042</span><strong>Excavator</strong><span>Available</span><span>North yard</span></div>",
+      "css": ".ds-row { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; color: CanvasText; font: -apple-system-body; } .ds-id { font: -apple-system-caption1; font-weight: 600; }"
+    },
+    {
+      "name": "Status label",
+      "kind": "custom",
+      "refersTo": "status-label",
+      "description": "Illustrative status structure using original inline SVG, not an SF Symbol export. Native implementation uses caption/medium, primary text and semantic green/blue/orange/red/secondary only on the icon. Browser green is a preview approximation.",
+      "html": "<span class=\"ds-status\"><svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"7\" fill=\"currentColor\"/><path d=\"m4 8 3 3 5-6\" fill=\"none\" stroke=\"Canvas\" stroke-width=\"1.5\"/></svg>Available</span>",
+      "css": ".ds-status { display: inline-flex; align-items: baseline; color: CanvasText; font: -apple-system-caption1; font-weight: 500; } .ds-status svg { color: green; align-self: center; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Modern native asset work",
+    "overview": "BuildFlo for iOS follows the user-pinned direction \u201cmodern design, native ui.\u201d Native SwiftUI supplies the structure and interaction; BuildFlo\u2019s blue identity appears through the system blue tint and an original blue asset-cube app icon. This is a code-led extension of the existing identity, with no concept seed or approved visual comp.\n\nEquipment identifiers, readable names and status words carry the hierarchy. Grouped surfaces, restrained metadata and focused sheets keep asset work familiar on iPhone and iPad. The system described here belongs only to apps/ios; the web design system remains separate.",
+    "keyCharacteristics": [
+      "Native navigation, grouped lists and focused forms.",
+      "System text styles, semantic colors and SF Symbols.",
+      "Equipment identifier above the asset name.",
+      "Adaptive iPhone hierarchy and iPad list/detail split."
+    ],
+    "rules": [
+      {
+        "name": "The Readable Status Rule",
+        "body": "Status words stay in `.primary`; only the status icon receives its semantic color. The words carry meaning independently of color.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do use SwiftUI text styles so Dynamic Type remains active.",
+      "Do keep status words in .primary and apply semantic status color to the icon.",
+      "Do retain the identifier-first asset hierarchy and descriptive accessibility labels.",
+      "Do use system forms, pickers, sheets and confirmation dialogs for their existing jobs.",
+      "Do preserve system light/dark appearance and let native navigation govern adaptive layout."
+    ],
+    "donts": [
+      "Don\u2019t replace semantic system colors with the app-icon RGB value.",
+      "Don\u2019t communicate asset status through color alone.",
+      "Don\u2019t introduce fixed text sizes, bespoke navigation bars or custom card shadows into these native patterns.",
+      "Don\u2019t treat HTML documentation previews as simulator evidence or native layout specifications."
+    ]
+  }
+}
