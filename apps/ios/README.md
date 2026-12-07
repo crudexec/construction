@@ -1,6 +1,6 @@
 # BuildFlo for iPhone and iPad
 
-A native SwiftUI app for assets, projects and vendors using BuildFlo's existing company-scoped API. iOS/iPadOS 17 or later, Xcode 15.2 or later. No third-party runtime packages and no web views.
+A native SwiftUI app for assets, projects and vendors using BuildFlo's existing company-scoped API. iOS/iPadOS 17 or later, Xcode 15.2 or later. No third-party runtime packages. Work order descriptions use a local WebKit editor for the shared rich-text format.
 
 ## Open and run
 
@@ -20,10 +20,26 @@ For a physical device, choose your Apple development team under Signing & Capabi
 - Asset details: location, assignment, identity, purchase, notes and latest service records.
 - Basic asset create/edit, company-defined types and statuses, and confirmed deletion for admins.
 - Asset issues: list, report with required hours/miles, read/add comments and update status using existing server permissions/routing.
-- Asset requests: paginated history and submission for available assets.
+- Asset requests: fleet and per-asset search, sorting, status filters and admin actions.
 - Meter reading history and new readings.
 - Projects: searchable directory, overview and editing, tasks and assignments, comments/replies, and milestones (details below).
 - Photos and documents: system photo/file pickers, multiple uploads, 10 MB/file, up to 10 files per selection, failed-file retry, iPad file dropping, Quick Look preview, and confirmed deletion. Photos selected from the library are encoded as JPEG. Preview files are held temporarily and removed when leaving the attachment screen.
+
+## Fleet
+
+Open **Fleet → Asset review** to compare equipment hours, purchase price and license plates. Tap a heading to sort, use Columns to change visibility and width, or select rows and tap Edit to apply a bulk change. Column settings are saved per account on the device.
+
+**Fleet → Issues** supports asset, reporter, status, urgency, reported-date and meter filters. Select issues from one asset to create a work order or add them to an active order. Status and urgency can be changed in the table.
+
+**Fleet → Work orders** and **Asset details → Work orders** open the same repair workflow. Choose the asset first, select open issues, add optional notes and schedule dates, and save. Open an existing order to edit its details or expand an issue to edit it, manage parts and comments, move it, or remove its link. Mechanics can create and attach new issues while the order is underway. Issue and order files also appear under the asset’s Photos & documents.
+
+In **Fleet → Asset requests**, search by asset, requester, purpose or project. Admins can approve, reject or record a return. **Asset details → Service history** and **Inspections** support search, sorting and edits to individual fields. Imported service records show their source author and linked order.
+
+In an existing work order, tap **Edit** to change its asset. Review the listed links before moving the order. Choose **Open in editor tab** to switch between the order and other areas of the app with your edits in place. Choose **Save draft and close** to keep the edit on the device, then reopen **Edit** on that order to resume. Expanding an issue also lets you correct the reporter, reported date and hours or miles.
+
+Open **Asset details → Maintenance schedules** to create a recurring or one-time schedule, edit independent service items, and send selected items to a new or existing order. Record service completion to advance the recurring cycle.
+
+The fleet screens use the work order, issue checklist, asset bulk edit, attachment aggregation and maintenance template APIs from the corresponding web/backend changes. Run both versions together for local verification. For example, use the Debug launch arguments `--api-url http://127.0.0.1:3101` when the local fleet backend runs on port 3101.
 
 ## Vendors
 
@@ -33,7 +49,7 @@ The existing vendor directory API returns an array, so vendor search/filtering h
 
 ## Scope of this first release
 
-Advanced financial/custom-field editing, asset assignment to projects/people, request approval/return, service scheduling/editing, work orders, imports, QR scanning, Assist, feedback and platform administration remain in the web app. Service history currently shows the API's latest 20 entries with a visible explanation at that limit. This app does not offer offline writes, push notifications or background sync. Server checks remain authoritative; UI affordances do not replace authorization.
+Advanced financial/custom-field editing, asset assignment to projects/people, imports, QR scanning, Assist, feedback and platform administration remain in the web app. This app does not offer offline writes, push notifications or background sync. Server checks remain authoritative; UI affordances do not replace authorization.
 
 ## Architecture
 
@@ -44,7 +60,7 @@ Advanced financial/custom-field editing, asset assignment to projects/people, re
 - `Views/AssetBrowser.swift`: cancellable/debounced queries and native filtering.
 - Detail/activity/editor/attachment views: focused forms and async loading/error states.
 
-No web/backend source or database migration is required for this feature. All development changes live under `apps/ios`.
+The native app lives under `apps/ios`. Apply the matching backend schema and server changes when rolling out fleet features.
 
 ## Verification
 

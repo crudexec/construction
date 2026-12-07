@@ -7,7 +7,10 @@ struct AssetDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var typeName: String?
     @State private var asset: Asset?
+    @State private var loadID = UUID()
     @State private var error: String?
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var activeAction: DetailAction?
     @State private var edit = false
     @State private var deleting = false
     @State private var confirmDelete = false
@@ -22,15 +25,21 @@ struct AssetDetailView: View {
                             Text(asset.identifier).font(.subheadline.monospaced().weight(.medium)).foregroundStyle(.secondary).textSelection(.enabled)
                             Text(asset.name).font(.title2.bold()).textSelection(.enabled)
                             Label(asset.location, systemImage: "mappin.and.ellipse").font(.subheadline).foregroundStyle(.secondary)
+                            actionButtons(for: asset)
                         }.padding(.vertical, 10)
                     }
                     if let error { Section { ErrorNotice(message: error) { Task { await load() } } } }
                     Section("Manage") {
-                        NavigationLink { AssetIssuesView(asset: asset) } label: { Label("Issues", systemImage: "exclamationmark.bubble"); Spacer(); Text("\(asset._count?.issues ?? 0) open").foregroundStyle(.secondary) }.accessibilityIdentifier("detail.issues")
-                        NavigationLink { AssetRequestsView(asset: asset) } label: { Label("Requests", systemImage: "clock"); Spacer(); Text("\(asset.pendingRequestCount ?? 0) pending").foregroundStyle(.secondary) }.accessibilityIdentifier("detail.requests")
-                        NavigationLink { AssetAttachmentsView(asset: asset) } label: { Label("Photos & documents", systemImage: "paperclip"); Spacer(); Text("\(asset.attachments?.count ?? 0)").foregroundStyle(.secondary) }
+                        NavigationLink { IssueBoard(asset: asset) } label: { Label("Issues", systemImage: "exclamationmark.bubble"); Spacer(); Text("\(asset._count?.issues ?? 0) open").foregroundStyle(.secondary) }.accessibilityIdentifier("detail.issues")
+                        NavigationLink {
+                            if let current = Binding(self.$asset) { AssetRequestsView(asset: current, refreshAsset: load) }
+                        } label: { Label("Requests", systemImage: "clock"); Spacer(); if let count = asset.pendingRequestCount { Text("\(count) pending").foregroundStyle(.secondary) } }.accessibilityIdentifier("detail.requests")
+                        NavigationLink { AssetAttachmentsView(asset: asset) } label: { Label("Photos & documents", systemImage: "paperclip") }
                         NavigationLink { MeterReadingsView(asset: asset) } label: { Label("Meter readings", systemImage: "gauge.with.dots.needle.50percent") }
-                        NavigationLink { ServiceHistoryView(records: asset.maintenanceRecords ?? []) } label: { Label("Service history", systemImage: "wrench.and.screwdriver") }
+                        NavigationLink { OrderBoard(asset: FleetAsset(asset)) } label: { Label("Work orders", systemImage: "list.clipboard") }
+                        NavigationLink { FleetMaintenance(asset: asset) } label: { Label("Maintenance schedules", systemImage: "calendar") }
+                        NavigationLink { FleetHistory(asset: asset, kind: .service) } label: { Label("Service history", systemImage: "wrench.and.screwdriver") }
+                        NavigationLink { FleetHistory(asset: asset, kind: .inspection) } label: { Label("Inspections", systemImage: "checklist") }
                     }
                     Section("Asset information") {
                         DetailLine(title: "Type", value: typeName ?? displayName(asset.type)); DetailLine(title: "Category", value: asset.category)
@@ -49,20 +58,83 @@ struct AssetDetailView: View {
         }.navigationTitle("Asset details").navigationBarTitleDisplayMode(.inline)
             .toolbar { if asset != nil { ToolbarItem(placement: .topBarTrailing) { Button("Edit") { edit = true }.disabled(deleting) } } }
             .task(id: session.revision) { await load() }
+            .sheet(item: $activeAction) { action in
+                if let asset {
+                    switch action {
+                    case .report: AssetActionForm(asset: asset, kind: .issue, saved: didSave)
+                    case .order: OrderEditor(asset: FleetAsset(asset), saved: didSave)
+                    case .reading: AssetActionForm(asset: asset, kind: .reading, saved: didSave)
+                    case .request: AssetActionForm(asset: asset, kind: .request, saved: didSave)
+                    }
+                }
+            }
             .sheet(isPresented: $edit) { if let asset { AssetEditor(asset: asset) { _ in session.revision += 1 } } }
             .confirmationDialog("Delete this asset and its associated records? This cannot be undone.", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete asset", role: .destructive) { Task { deleting = true; do { let _: MessageResponse = try await session.api.request("api/assets/\(assetId)", method: "DELETE"); deleted(); session.revision += 1 } catch { self.error = error.localizedDescription }; deleting = false } }
             }
     }
-    private func load() async { do { let result: Asset = try await session.api.request("api/assets/\(assetId)"); try Task.checkCancellation(); asset = result; error = nil; if let types: [AssetType] = try? await session.api.request("api/asset-types") { typeName = types.first { $0.key == result.type }?.name } } catch { if !Task.isCancelled { self.error = error.localizedDescription } } }
-}
-struct ServiceHistoryView: View {
-    let records: [ServiceRecord]
-    var body: some View {
-        List {
-            if records.isEmpty { ContentUnavailableView("No service records", systemImage: "wrench.and.screwdriver", description: Text("Service entries recorded in BuildFlo will appear here.")) }
-            ForEach(records) { record in VStack(alignment: .leading, spacing: 6) { Text(record.description ?? displayName(record.type ?? "Service")).font(.headline); Text(dateLabel(record.performedDate)).font(.caption).foregroundStyle(.secondary); if let notes = record.notes { Text(notes).font(.subheadline) } } }
-            if records.count == 20 { Text("Showing the latest 20 service records. The full service history is available in BuildFlo on the web.").font(.caption).foregroundStyle(.secondary) }
-        }.navigationTitle("Service history").navigationBarTitleDisplayMode(.inline)
+    private func didSave() { session.revision += 1 }
+
+    private func actionButtons(for asset: Asset) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: textSize.isAccessibilitySize ? 1 : 2)
+        return LazyVGrid(columns: columns, alignment: .leading, spacing: 8) {
+            ForEach(DetailAction.allCases) { action in
+                if action != .request || asset.status == "AVAILABLE" {
+                    Button { activeAction = action } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: action.symbol).accessibilityHidden(true)
+                            Text(action.rawValue)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal, 10)
+                        .foregroundStyle(action == .report ? Color.white : Color.primary)
+                        .background(action == .report ? Color(red: 0.145, green: 0.388, blue: 0.922) : Color(uiColor: .tertiarySystemFill),
+                                    in: RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private enum DetailAction: String, CaseIterable, Identifiable {
+        case report = "Report issue"
+        case order = "New work order"
+        case reading = "Log reading"
+        case request = "Request asset"
+
+        var id: Self { self }
+        var symbol: String {
+            switch self {
+            case .report: return "exclamationmark.bubble"
+            case .order: return "list.clipboard"
+            case .reading: return "gauge.with.dots.needle.50percent"
+            case .request: return "calendar.badge.plus"
+            }
+        }
+    }
+
+    private func load() async {
+        let currentLoad = UUID()
+        loadID = currentLoad
+        do {
+            var result: Asset = try await session.api.request("api/assets/\(assetId)")
+            guard !Task.isCancelled, loadID == currentLoad else { return }
+            asset = result
+            error = nil
+            if result.pendingRequestCount == nil {
+                result.pendingRequestCount = try await session.api.pendingRequestCount(for: result.id)
+                guard !Task.isCancelled, loadID == currentLoad else { return }
+                asset = result
+            }
+            if let types = try? await session.api.assetTypes(), !Task.isCancelled, loadID == currentLoad {
+                typeName = types.first { $0.key == result.type }?.name
+            }
+        } catch {
+            if !Task.isCancelled, loadID == currentLoad { self.error = error.localizedDescription }
+        }
     }
 }

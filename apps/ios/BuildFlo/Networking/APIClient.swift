@@ -15,6 +15,19 @@ struct APIError: LocalizedError {
     var demo: DemoTransport?
     #endif
     init(baseURL: URL, session: URLSession = URLSession(configuration: .ephemeral)) { self.baseURL = baseURL; self.session = session }
+    func pendingRequestCount(for assetId: String) async throws -> Int {
+        // Older asset detail responses omit the count and embed only the ten most recent requests.
+        let requests: [AssetRequest] = try await request(
+            "api/assets/\(assetId)/requests", query: [.init(name: "status", value: "PENDING")]
+        )
+        return requests.filter { $0.status == "PENDING" }.count
+    }
+    func assetTypes() async throws -> [AssetType] {
+        do { return try await request("api/asset-types") }
+        catch let error as APIError where error.status == 404 {
+            return ["VEHICLE","EQUIPMENT","TOOL"].map { AssetType(key: $0, name: displayName($0), isActive: true) }
+        }
+    }
     func endpoint(_ path: String, query: [URLQueryItem] = []) -> URL {
         var components = URLComponents(url: baseURL.appendingPathComponent(path), resolvingAgainstBaseURL: false)!
         components.queryItems = query.isEmpty ? nil : query
@@ -48,6 +61,9 @@ struct APIError: LocalizedError {
         return data
     }
     func upload(assetId: String, data: Data, name: String, mime: String, category: String) async throws {
+        try await upload(path: "api/assets/\(assetId)/attachments", data: data, name: name, mime: mime, category: category)
+    }
+    func upload(path: String, data: Data, name: String, mime: String, category: String) async throws {
         #if DEBUG
         if demo != nil { throw APIError(message: "Sign in to upload files. Demo mode never uploads your documents.") }
         #endif
@@ -56,7 +72,7 @@ struct APIError: LocalizedError {
         let safeName = name.replacingOccurrences(of: "\"", with: "_").replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: "")
         var body = Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"category\"\r\n\r\n\(category)\r\n--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safeName)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8)
         body.append(data); body.append(Data("\r\n--\(boundary)--\r\n".utf8))
-        var request = URLRequest(url: endpoint("api/assets/\(assetId)/attachments")); request.httpMethod = "POST"; request.httpBody = body
+        var request = URLRequest(url: endpoint(path)); request.httpMethod = "POST"; request.httpBody = body
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         _ = try await send(request)
     }

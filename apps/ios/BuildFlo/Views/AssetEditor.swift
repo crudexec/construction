@@ -47,7 +47,7 @@ struct AssetEditor: View {
                 }
         }
     }
-    private func options() async { do { types = try await session.api.request("api/asset-types"); if asset == nil && !types.contains(where: { $0.key == type && $0.isActive != false }) { type = types.first { $0.isActive != false }?.key ?? "" }; definitions = try await session.api.request("api/asset-statuses", query: [.init(name: "includeInactive", value: "true")]); guard !type.isEmpty else { throw APIError(message: "No active asset types are available. Ask your administrator to add one in settings.") }; error = nil; ready = true } catch { self.error = error.localizedDescription } }
+    private func options() async { do { types = try await session.api.assetTypes(); if asset == nil && !types.contains(where: { $0.key == type && $0.isActive != false }) { type = types.first { $0.isActive != false }?.key ?? "" }; definitions = try await session.api.request("api/asset-statuses", query: [.init(name: "includeInactive", value: "true")]); guard !type.isEmpty else { throw APIError(message: "No active asset types are available. Ask your administrator to add one in settings.") }; error = nil; ready = true } catch { self.error = error.localizedDescription } }
     private func save() async {
         busy = true; error = nil
         let custom = definitions.first { "custom:" + $0.id == status }

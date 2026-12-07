@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		036B77BC663711B6D224FF2F /* ProjectEditors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B82E83398CAE72707FAFF1A /* ProjectEditors.swift */; };
 		161F1E44E5EFBB7C9E495C02 /* DemoTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65AA0F8169EE21F61BAF6E7A /* DemoTransport.swift */; };
+		E4F3102873DA48E295AC48C2 /* DemoFleet.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC43EA02090041AA988CFDA0 /* DemoFleet.swift */; };
 		1F3DCC1A61A5228A69FBB298 /* BuildFloIcon83.5@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 59A2E086982FC5C83F7819FF /* BuildFloIcon83.5@2x.png */; };
 		27EBEC795925755FEE800B4D /* Project.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8932715986846460E7E332EC /* Project.swift */; };
 		39F23AB2A1E15F7C02EC3DE7 /* ProjectWorkViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BADD49174FA4682581B5846 /* ProjectWorkViews.swift */; };
@@ -32,6 +33,15 @@
 		A0F63FDC01F3BAF0D56FE136 /* VendorActivityViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17347C843AC58F92E4BEADA3 /* VendorActivityViews.swift */; };
 		A28A7B33FAD7ED0EB0B8D707 /* ProjectBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD3AD6B9D6292A77EC403F3B /* ProjectBrowser.swift */; };
 		AA72AFA0D452820ED391B1BB /* AssetBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A6C0EC12871E1832EE4B89C /* AssetBrowser.swift */; };
+		C17A9722A6541E5D1AD6F57F /* RepairDescription.swift in Sources */ = {isa = PBXBuildFile; fileRef = 406F0484ED5065C392B859B2 /* RepairDescription.swift */; };
+		05B9B62F3638A1D437C6C38C /* FleetBoards.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D799B8ECCC18E6425ABB737 /* FleetBoards.swift */; };
+		80118EEB032F48FBB3CBC091 /* FleetHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCC72F9D1111438EAE0018C4 /* FleetHistory.swift */; };
+		1DDB833A42FC4635B220DAFF /* SavedOrderDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 184BA155DE3F4334901904BF /* SavedOrderDraft.swift */; };
+		C3FC6615531945C64A75EA92 /* AssetReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D799FDE5A9D25099C538974 /* AssetReview.swift */; };
+		AA066AFF19BE37F38E0CE3C3 /* OrderEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89B964FA9EC3E764D6971F55 /* OrderEditor.swift */; };
+		1ECFD166719BD1A7523AF3A3 /* RepairDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BA0AA98BFBEBACFC437BE21 /* RepairDetail.swift */; };
+		F96A72524A271FAC70291FDA /* FleetMaintenance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 526D36AA7F86DCE42F19B318 /* FleetMaintenance.swift */; };
+		88E9F7B7238AC8F850C81378 /* Fleet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C3D31683E45F0633A1210BE /* Fleet.swift */; };
 		B577C102C80B1BCFB0FFF634 /* AssetEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75A7D5CA7125AA4061C6D1AA /* AssetEditor.swift */; };
 		C1EB9F01BD81BAE68D81E817 /* AssetActivityViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B2A73FEE162AFD89C230034 /* AssetActivityViews.swift */; };
 		C6A1DDE6770CA0A4021FDF42 /* BuildFloUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57011FFCCD336777A1FADE02 /* BuildFloUITests.swift */; };
@@ -77,9 +87,19 @@
 		5B82E83398CAE72707FAFF1A /* ProjectEditors.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProjectEditors.swift; path = Views/ProjectEditors.swift; sourceTree = "<group>"; };
 		5DEEFA84BBD0BFA6F9726D7A /* AssetAttachmentsView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AssetAttachmentsView.swift; path = Views/AssetAttachmentsView.swift; sourceTree = "<group>"; };
 		65AA0F8169EE21F61BAF6E7A /* DemoTransport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DemoTransport.swift; path = Networking/DemoTransport.swift; sourceTree = "<group>"; };
+		DC43EA02090041AA988CFDA0 /* DemoFleet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DemoFleet.swift; path = Networking/DemoFleet.swift; sourceTree = "<group>"; };
 		6DBD3C0E10842E691B4F07FF /* Models.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Models.swift; path = Models/Models.swift; sourceTree = "<group>"; };
 		75A7D5CA7125AA4061C6D1AA /* AssetEditor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AssetEditor.swift; path = Views/AssetEditor.swift; sourceTree = "<group>"; };
 		7A6C0EC12871E1832EE4B89C /* AssetBrowser.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AssetBrowser.swift; path = Views/AssetBrowser.swift; sourceTree = "<group>"; };
+		406F0484ED5065C392B859B2 /* RepairDescription.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RepairDescription.swift; path = Views/RepairDescription.swift; sourceTree = "<group>"; };
+		9D799B8ECCC18E6425ABB737 /* FleetBoards.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FleetBoards.swift; path = Views/FleetBoards.swift; sourceTree = "<group>"; };
+		BCC72F9D1111438EAE0018C4 /* FleetHistory.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FleetHistory.swift; path = Views/FleetHistory.swift; sourceTree = "<group>"; };
+		184BA155DE3F4334901904BF /* SavedOrderDraft.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = SavedOrderDraft.swift; path = Models/SavedOrderDraft.swift; sourceTree = "<group>"; };
+		9D799FDE5A9D25099C538974 /* AssetReview.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AssetReview.swift; path = Views/AssetReview.swift; sourceTree = "<group>"; };
+		89B964FA9EC3E764D6971F55 /* OrderEditor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = OrderEditor.swift; path = Views/OrderEditor.swift; sourceTree = "<group>"; };
+		5BA0AA98BFBEBACFC437BE21 /* RepairDetail.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = RepairDetail.swift; path = Views/RepairDetail.swift; sourceTree = "<group>"; };
+		526D36AA7F86DCE42F19B318 /* FleetMaintenance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FleetMaintenance.swift; path = Views/FleetMaintenance.swift; sourceTree = "<group>"; };
+		6C3D31683E45F0633A1210BE /* Fleet.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Fleet.swift; path = Models/Fleet.swift; sourceTree = "<group>"; };
 		7BADD49174FA4682581B5846 /* ProjectWorkViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProjectWorkViews.swift; path = Views/ProjectWorkViews.swift; sourceTree = "<group>"; };
 		8932715986846460E7E332EC /* Project.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Project.swift; path = Models/Project.swift; sourceTree = "<group>"; };
 		99ABAFBA89DFCA2C5B954071 /* DemoVendors.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = DemoVendors.swift; path = Networking/DemoVendors.swift; sourceTree = "<group>"; };
@@ -147,11 +167,21 @@
 				2A17D69F8E7F257836CE7F31 /* APIClient.swift */,
 				3F4F2633509B9DE5FD019EA5 /* DemoProjects.swift */,
 				65AA0F8169EE21F61BAF6E7A /* DemoTransport.swift */,
+				DC43EA02090041AA988CFDA0 /* DemoFleet.swift */,
 				99ABAFBA89DFCA2C5B954071 /* DemoVendors.swift */,
 				F8981D09D12425DB7045EB02 /* Session.swift */,
 				2B2A73FEE162AFD89C230034 /* AssetActivityViews.swift */,
 				5DEEFA84BBD0BFA6F9726D7A /* AssetAttachmentsView.swift */,
 				7A6C0EC12871E1832EE4B89C /* AssetBrowser.swift */,
+				406F0484ED5065C392B859B2 /* RepairDescription.swift */,
+				9D799B8ECCC18E6425ABB737 /* FleetBoards.swift */,
+				BCC72F9D1111438EAE0018C4 /* FleetHistory.swift */,
+				184BA155DE3F4334901904BF /* SavedOrderDraft.swift */,
+				9D799FDE5A9D25099C538974 /* AssetReview.swift */,
+				89B964FA9EC3E764D6971F55 /* OrderEditor.swift */,
+				5BA0AA98BFBEBACFC437BE21 /* RepairDetail.swift */,
+				526D36AA7F86DCE42F19B318 /* FleetMaintenance.swift */,
+				6C3D31683E45F0633A1210BE /* Fleet.swift */,
 				0F4A75F13DEAA3F046C6A672 /* AssetDetailView.swift */,
 				75A7D5CA7125AA4061C6D1AA /* AssetEditor.swift */,
 				018C67ED9C161CD70F547C3A /* Components.swift */,
@@ -356,11 +386,21 @@
 				92B4EB5F42FDBC34898F71BF /* APIClient.swift in Sources */,
 				4276C3B6F5A5B5D96CEF2ED6 /* DemoProjects.swift in Sources */,
 				161F1E44E5EFBB7C9E495C02 /* DemoTransport.swift in Sources */,
+				E4F3102873DA48E295AC48C2 /* DemoFleet.swift in Sources */,
 				425F602270D4C46A8017168A /* DemoVendors.swift in Sources */,
 				39FBC89FB2EB1E221FA1E902 /* Session.swift in Sources */,
 				C1EB9F01BD81BAE68D81E817 /* AssetActivityViews.swift in Sources */,
 				89F21028867166BA4A800B64 /* AssetAttachmentsView.swift in Sources */,
 				AA72AFA0D452820ED391B1BB /* AssetBrowser.swift in Sources */,
+				C17A9722A6541E5D1AD6F57F /* RepairDescription.swift in Sources */,
+				05B9B62F3638A1D437C6C38C /* FleetBoards.swift in Sources */,
+				80118EEB032F48FBB3CBC091 /* FleetHistory.swift in Sources */,
+				1DDB833A42FC4635B220DAFF /* SavedOrderDraft.swift in Sources */,
+				C3FC6615531945C64A75EA92 /* AssetReview.swift in Sources */,
+				AA066AFF19BE37F38E0CE3C3 /* OrderEditor.swift in Sources */,
+				1ECFD166719BD1A7523AF3A3 /* RepairDetail.swift in Sources */,
+				F96A72524A271FAC70291FDA /* FleetMaintenance.swift in Sources */,
+				88E9F7B7238AC8F850C81378 /* Fleet.swift in Sources */,
 				840BD3A94C5674BA19D63188 /* AssetDetailView.swift in Sources */,
 				B577C102C80B1BCFB0FFF634 /* AssetEditor.swift in Sources */,
 				DCB324D5C23AFDBED0B2C4C8 /* Components.swift in Sources */,

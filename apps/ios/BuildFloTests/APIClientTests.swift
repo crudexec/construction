@@ -24,6 +24,27 @@ final class StubProtocol: URLProtocol {
         let page: AssetPage = try await api.request("api/assets", query: [.init(name: "page", value: "2"), .init(name: "search", value: "Drill & saw")])
         XCTAssertEqual(page.data.first?.name, "Drill"); XCTAssertNil(page.data.first?.attachments)
     }
+    func testApprovalAvailability() {
+        let pending = AssetRequest(id: "r", purpose: "Field work", status: "PENDING")
+        XCTAssertTrue(pending.canApprove(role: "ADMIN", assetStatus: "AVAILABLE"))
+        for role in ["STAFF", "SUBCONTRACTOR", "CLIENT"] {
+            XCTAssertFalse(pending.canApprove(role: role, assetStatus: "AVAILABLE"))
+        }
+        XCTAssertFalse(pending.canApprove(role: "ADMIN", assetStatus: "IN_USE"))
+        let approved = AssetRequest(id: "r", purpose: "Field work", status: "APPROVED")
+        XCTAssertFalse(approved.canApprove(role: "ADMIN", assetStatus: "AVAILABLE"))
+    }
+
+    func testPendingCountWhenAssetResponseOmitsIt() async throws {
+        let api = client()
+        StubProtocol.respond = { request in
+            XCTAssertEqual(request.url?.path, "/api/assets/one/requests")
+            XCTAssertEqual(request.url?.query, "status=PENDING")
+            return (200, Data(#"[{"id":"r1","status":"PENDING","purpose":"Job"},{"id":"r2","status":"APPROVED","purpose":"Pickup"}]"#.utf8))
+        }
+        let count = try await api.pendingRequestCount(for: "one")
+        XCTAssertEqual(count, 1)
+    }
     func testExpiredSessionClearsAuthenticationButInvalidLoginDoesNot() async throws {
         let api = client(); var expired = 0; api.expired = { expired += 1 }
         StubProtocol.respond = { _ in (401, Data(#"{"error":"Invalid credentials"}"#.utf8)) }
@@ -91,6 +112,142 @@ final class StubProtocol: URLProtocol {
         XCTAssertEqual(calendarDateLabel(nil, locale: locale), "—")
         XCTAssertEqual(calendarDateLabel("not-a-date", locale: locale), "—")
     }
+    func testFleetDemoRoundTrip() async throws {
+        let api = client()
+        api.demo = DemoTransport()
+        let fixture: Asset = try await api.request("api/assets/demo-excavator")
+        try await verifyRepairCycle(api, asset: fixture)
+    }
+
+    func testReportCorrectionsAndHistoryEdits() async throws {
+        let api = client()
+        api.demo = DemoTransport()
+        let path = "api/assets/issues/demo-hood"
+        let row: Repair = try await api.request(path)
+        var form = ReportCorrection(row)
+        XCTAssertTrue(try form.changes(from: row).isEmpty)
+        form.person = ""; form.guest = "Crew lead"; form.reading = "0"; form.unit = "MILES"
+        form.date = Date(timeIntervalSince1970: 1760000000)
+        try await api.change(path, "PATCH", form.changes(from: row))
+        let corrected: Repair = try await api.request(path)
+        XCTAssertEqual(corrected.reporter, "Crew lead")
+        XCTAssertEqual(reportInstant(corrected.createdAt), form.date)
+        XCTAssertEqual(corrected.meterReading?.value, 0)
+        let requests = try await api.fleetRequests()
+        XCTAssertEqual(requests.first?.asset?.id, "demo-laser")
+
+        let records = "api/assets/demo-truck/maintenance/records"
+        try await api.change(records, "PATCH", ["id":"demo-filter", "previous":45.5, "cost":0])
+        do {
+            try await api.change(records, "PATCH", ["id":"demo-filter", "previous":45.5, "cost":10])
+            XCTFail("A stale service edit overwrote the new value")
+        } catch let error as APIError { XCTAssertEqual(error.status, 409) }
+        let page: MaintenancePage = try await api.request("api/assets/demo-truck/maintenance")
+        XCTAssertEqual(page.records?.first?.cost, 0)
+    }
+
+    func testOrderDraftRestoresReviewedLinksNotesAndVersionForTheSameAccount() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let user = DemoTransport.user
+        let file = SavedOrderDraft.file(in: folder, server: APIClient.productionURL, user: user, orderID: "order-1")
+        let other = User(id: "other", email: user.email, firstName: user.firstName, lastName: user.lastName,
+                         role: user.role, company: user.company)
+        XCTAssertNotEqual(file, SavedOrderDraft.file(in: folder, server: APIClient.productionURL, user: other, orderID: "order-1"))
+        XCTAssertNotEqual(file, SavedOrderDraft.file(in: folder, server: APIClient.productionURL, user: user, orderID: "order-2"))
+        let draft = SavedOrderDraft(version: "original", asset: nil, title: "Shop intake",
+                                   nodes: [.element("strong", [.text("Check latch")])], status: "IN_PROGRESS",
+                                   scheduled: true, hasEnd: true, start: Date(), end: Date(), assignee: "mechanic",
+                                   estimates: ["estimatedCost":"0"], links: ["issue-1"])
+        try draft.write(to: file)
+        let restored = try SavedOrderDraft.read(from: file)
+        XCTAssertEqual(restored.version, draft.version)
+        XCTAssertEqual(restored.links, draft.links)
+        XCTAssertEqual(restored.estimates, draft.estimates)
+        XCTAssertEqual(restored.assignee, draft.assignee)
+        guard case .element("strong", let children) = restored.nodes.first,
+              case .text("Check latch") = children.first else { return XCTFail("Rich text was lost") }
+    }
+
+    func testLocalFleetRoundTrip() async throws {
+        let mode = ProcessInfo.processInfo.environment["BUILDFLO_LIVE_API"]
+        try XCTSkipUnless(mode == "YES" || mode == "FLEET_PREVIEW", "Requires the disposable local fleet API fixture.")
+        let port = mode == "FLEET_PREVIEW" ? 3101 : 3012
+        let api = APIClient(baseURL: URL(string: "http://127.0.0.1:\(port)")!)
+        let login: LoginResponse = try await api.request("api/auth/login", method: "POST", body: ["email":"native-ios-smoke@example.test","password":"disposable-native-test-only"])
+        api.token = login.token
+        let types = try await api.assetTypes()
+        XCTAssertTrue(types.contains { $0.key == "VEHICLE" })
+        let fixture: Asset = try await api.request("api/assets", method: "POST", body: ["name":"Fleet repair test","equipmentId":"FLEET-001","type":"VEHICLE","status":"AVAILABLE","licensePlate":"FLEET-041","purchaseCost":6000])
+        try await verifyRepairCycle(api, asset: fixture)
+        let result: AssetPage = try await api.request("api/assets",query:[.init(name:"page",value:"1"),.init(name:"search",value:"FLEET041"),.init(name:"sortField",value:"hours")])
+        XCTAssertEqual(result.data.first?.hours,125)
+        XCTAssertEqual(result.data.first?.purchaseCost,6000)
+        let _: MessageResponse = try await api.request("api/assets/\(fixture.id)",method:"DELETE")
+    }
+
+    private func verifyRepairCycle(_ api: APIClient, asset: Asset) async throws {
+        let root = "api/assets/\(asset.id)"
+        try await api.change("api/assets","PATCH",["assetIds":[asset.id],"changes":["category":"Fleet review","status":"AVAILABLE","currentYardId":NSNull(),"currentProjectId":NSNull()]])
+        let after: Asset = try await api.request(root)
+        XCTAssertEqual(after.category,"Fleet review")
+        let issue: CreatedRecord = try await api.request(root + "/issues",method:"POST",body:["title":"Hood sticks","urgency":"HIGH","meterReadingType":"HOURS","meterReadingValue":125])
+        let triage: [Repair] = try await api.request("api/assets/issues",query:[.init(name:"assetId",value:asset.id)])
+        XCTAssertEqual(triage.first { $0.id == issue.id }?.meterReading?.value,125)
+        let format: [RepairNode] = [.element("ol",[.element("li",[.element("strong",[.text("Inspect latch")])])])]
+        let created: CreatedRecord = try await api.request("api/work-orders",method:"POST",body:["assetId":asset.id,"issueIds":[issue.id],"title":"","descriptionFormat":try JSONSerialization.jsonObject(with:JSONEncoder().encode(format)),"scheduledDate":"2027-01-01","scheduledEndDate":"2027-01-03"])
+        let path = "api/work-orders/\(created.id)"
+        let order: RepairOrder = try await api.request(path)
+        XCTAssertEqual(order.issues?.first?.issue.status,"IN_PROGRESS")
+        XCTAssertNotNil(order.descriptionFormat)
+        XCTAssertFalse(order.title.isEmpty)
+        let issuePath = "api/assets/issues/\(issue.id)"
+        try await api.change(issuePath,"PATCH",["title":"Replace hood latch","urgency":"URGENT"])
+        try await api.change(issuePath + "/comments","POST",["content":"Check release cable"])
+        try await api.change(issuePath + "/parts","POST",["name":"Latch","clientPartId":UUID().uuidString])
+        let repaired: Repair = try await api.request(issuePath)
+        let part = try XCTUnwrap(repaired.parts?.first)
+        try await api.change(issuePath + "/parts","PATCH",["checked":true],query:[.init(name:"partId",value:part.id)])
+        let extra: CreatedRecord = try await api.request(root + "/issues",method:"POST",body:["title":"Replace cable","urgency":"MEDIUM","workOrderId":created.id,"clientIssueId":UUID().uuidString])
+        try await api.change(path + "/issues","PATCH",["issueId":extra.id,"neighborId":issue.id,"direction":"up"])
+        let moved: RepairOrder = try await api.request(path)
+        XCTAssertEqual(moved.issues?.first?.issue.id,extra.id)
+        try await api.change(path + "/issues","DELETE",query:[.init(name:"issueId",value:extra.id)])
+        try await api.change(path + "/issues","POST",["issueIds":[extra.id],"addMissing":true])
+        let linked: RepairOrder = try await api.request(path)
+        XCTAssertEqual(linked.issues?.count,2)
+        XCTAssertEqual(linked.issues?.first?.issue.parts?.first?.checked,true)
+        XCTAssertEqual(linked.issues?.first?.issue.comments?.first?.content,"Check release cable")
+        if api.demo == nil {
+            for folder in [issuePath,path] { try await api.upload(path:folder + "/attachments",data:Data("Service notes".utf8),name:"notes.txt",mime:"text/plain",category:"DOCUMENT") }
+            let files: [Attachment] = try await api.request(root + "/attachments")
+            XCTAssertEqual(Set(files.compactMap { $0.source?.kind }),["issue","order"])
+            for file in files { try await api.change((file.source?.kind == "order" ? path : issuePath) + "/attachments","DELETE",query:[.init(name:"attachmentId",value:file.id)]) }
+        }
+        let _: CreatedRecord = try await api.request(root + "/maintenance",method:"POST",body:["title":"Periodic service","type":"RECURRING","intervalDays":30,"nextDueDate":"2027-02-02","tasks":[["title":"Change oil"],["title":"Inspect filter"]]])
+        let initial: MaintenancePage = try await api.request(root + "/maintenance")
+        let schedule = try XCTUnwrap(initial.schedules.first)
+        let template = "api/maintenance/\(schedule.id)"
+        try await api.change(template + "/template","PATCH",["version":schedule.updatedAt,"cycle":schedule.cycle,"tasks":schedule.tasks.map { ["id":$0.id,"title":$0.title,"description":"Inspect and record"] }])
+        let edited: MaintenancePage = try await api.request(root + "/maintenance")
+        let current = try XCTUnwrap(edited.schedules.first)
+        try await api.change(template + "/template","POST",["version":current.updatedAt,"cycle":current.cycle,"taskIds":[current.tasks[0].id],"workOrderId":created.id])
+        let applied: MaintenancePage = try await api.request(root + "/maintenance")
+        XCTAssertNotNil(applied.schedules.first?.tasks.first?.issueId)
+        XCTAssertNil(applied.schedules.first?.tasks.last?.issueId)
+        try await api.change(template + "/complete","POST",["cycle":current.cycle,"performedDate":"2027-02-02"])
+        let next: MaintenancePage = try await api.request(root + "/maintenance")
+        XCTAssertEqual(next.schedules.first?.cycle,current.cycle + 1)
+        XCTAssertNil(next.schedules.first?.tasks.first?.issueId)
+        let latest: RepairOrder = try await api.request(path)
+        try await api.change(path,"PATCH",["status":"COMPLETED","expectedUpdatedAt":latest.updatedAt])
+        let finished: RepairOrder = try await api.request(path)
+        XCTAssertTrue(finished.issues?.allSatisfy { $0.issue.closed } == true)
+        let scoped: [RepairOrder] = try await api.request("api/work-orders",query:[.init(name:"assetId",value:asset.id)])
+        XCTAssertTrue(scoped.contains { $0.id == created.id })
+    }
+
     func testLocalAPIRoundTrip() async throws {
         guard ProcessInfo.processInfo.environment["BUILDFLO_LIVE_API"] == "YES" else { throw XCTSkip("Run scripts/api-smoke.cjs for the disposable local API test") }
         let production = APIClient(baseURL: APIClient.productionURL)
