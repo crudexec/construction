@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import {
   ArrowLeft,
   Edit,
@@ -26,6 +26,7 @@ import {
   QrCode
 } from 'lucide-react'
 import Link from 'next/link'
+import { useFleetTable } from '@/components/assets/use-fleet-table'
 import { useCurrency } from '@/hooks/useCurrency'
 import { DatePicker } from '@/components/ui/date-picker'
 import { useAuthStore } from '@/store/auth'
@@ -37,6 +38,7 @@ import { AssetAssignmentsTab } from '@/components/assets/asset-assignments-tab'
 import { AssetPersonAssignmentsTab } from '@/components/assets/asset-person-assignments-tab'
 import { AssetMaintenanceTab } from '@/components/assets/asset-maintenance-tab'
 import { AssetAttachmentsTab } from '@/components/assets/asset-attachments-tab'
+import { WorkOrderTable } from '@/components/work-orders/work-order-table'
 import { AssetIssuesTab } from '@/components/assets/asset-issues-tab'
 import { AssetHistoryTab } from '@/components/assets/asset-history-tab'
 import { AssetFieldLayoutControl, useAssetFieldLayout } from '@/components/assets/asset-field-layout'
@@ -69,16 +71,6 @@ interface CustomFieldValue {
     fieldType: 'TEXT' | 'NUMBER' | 'DATE' | 'BOOLEAN' | 'SELECT'
     selectOptions: string[]
   }
-}
-
-interface Attachment {
-  id: string
-  category: 'PHOTO' | 'DOCUMENT'
-  fileName: string
-  fileSize: number
-  mimeType: string
-  url: string
-  createdAt: string
 }
 
 interface Asset {
@@ -122,7 +114,6 @@ interface Asset {
   isShareable?: boolean
   currentAssignee?: { id: string; firstName: string; lastName: string; email: string }
   purchasedFromVendor?: { id: string; name: string; companyName: string } | null
-  attachments: Attachment[]
   customFieldValues: CustomFieldValue[]
   requests: AssetRequest[]
   maintenanceSchedules: any[]
@@ -235,14 +226,18 @@ export default function AssetDetailPage() {
   const { showConfirm } = useModal()
   const assetId = params.id as string
   const { format: formatCurrency } = useCurrency()
-  const [activeTab, setActiveTab] = useState('overview')
+  const searchParams = useSearchParams()
+  const activeTab = searchParams.get('tab') || 'overview'
   const [openMeterForm, setOpenMeterForm] = useState(false)
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const tab = new URLSearchParams(window.location.search).get('tab')
-    if (tab) setActiveTab(tab)
-  }, [])
+  function setActiveTab(tab: string) {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('issueId')
+    if (tab === 'overview') url.searchParams.delete('tab')
+    else url.searchParams.set('tab', tab)
+    window.history.replaceState(null, '', url)
+  }
+
   const [isEditing, setIsEditing] = useState(false)
   const [editForm, setEditForm] = useState(emptyEditForm)
   const [customFieldEdits, setCustomFieldEdits] = useState<Record<string, string>>({})
@@ -273,6 +268,11 @@ export default function AssetDetailPage() {
     queryFn: () => fetchAsset(assetId),
     enabled: !!assetId
   })
+
+  const requestTable = useFleetTable(asset?.requests ?? [], {
+    Requester: r => [r.requester.firstName, r.requester.lastName, r.requester.email].filter(Boolean).join(' '),
+    Purpose: r => r.purpose, Project: r => r.project?.title, Status: r => r.status, Date: r => new Date(r.createdAt)
+  }, 'asset requests')
 
   const { data: projects = [] } = useQuery({
     queryKey: ['projects'],
@@ -473,6 +473,11 @@ export default function AssetDetailPage() {
     onError: (err: Error) => toast.error(err.message)
   })
 
+  const refreshRequests = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['asset', assetId] }),
+    queryClient.invalidateQueries({ queryKey: ['asset-requests'] })
+  ])
+
   const createRequestMutation = useMutation({
     mutationFn: async (data: typeof requestForm) => {
       const response = await fetch(`/api/assets/${assetId}/requests`, {
@@ -493,7 +498,7 @@ export default function AssetDetailPage() {
       return response.json()
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['asset', assetId] })
+      refreshRequests()
       setIsRequestModalOpen(false)
       setRequestForm({ purpose: '', projectId: '', startDate: new Date().toISOString().split('T')[0], endDate: '', notes: '' })
     }
@@ -508,7 +513,7 @@ export default function AssetDetailPage() {
       if (!response.ok) throw new Error('Failed to approve request')
       return response.json()
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['asset', assetId] })
+    onSuccess: () => refreshRequests()
   })
 
   const rejectMutation = useMutation({
@@ -521,7 +526,7 @@ export default function AssetDetailPage() {
       if (!response.ok) throw new Error('Failed to reject request')
       return response.json()
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['asset', assetId] })
+    onSuccess: () => refreshRequests()
   })
 
   const returnMutation = useMutation({
@@ -534,7 +539,7 @@ export default function AssetDetailPage() {
       if (!response.ok) throw new Error('Failed to return asset')
       return response.json()
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['asset', assetId] })
+    onSuccess: () => refreshRequests()
   })
 
   const handleCancelEdit = () => {
@@ -610,6 +615,7 @@ export default function AssetDetailPage() {
     { id: 'requests', label: `Requests (${asset.requests.length})` },
     { id: 'maintenance', label: 'Maintenance & Service' },
     { id: 'issues', label: asset._count?.issues ? `Issues (${asset._count.issues})` : 'Issues' },
+    { id: 'work-orders', label: 'Work Orders' },
     { id: 'attachments', label: 'Photos & Documents' }
   ]
   const profileFormProps = {
@@ -841,8 +847,9 @@ export default function AssetDetailPage() {
       {activeTab === 'assignments' && <AssetAssignmentsTab assetId={assetId} />}
       {activeTab === 'people' && <AssetPersonAssignmentsTab assetId={assetId} />}
       {activeTab === 'maintenance' && <AssetMaintenanceTab assetId={assetId} />}
-      {activeTab === 'issues' && <AssetIssuesTab assetId={assetId} />}
-      {activeTab === 'attachments' && <AssetAttachmentsTab assetId={assetId} attachments={asset.attachments} />}
+      {activeTab === 'issues' && <AssetIssuesTab assetId={assetId} initialIssueId={searchParams.get('issueId')} />}
+      {activeTab === 'work-orders' && <WorkOrderTable key={assetId} forAssetId={assetId} />}
+      {activeTab === 'attachments' && <AssetAttachmentsTab assetId={assetId} />}
 
       {activeTab === 'requests' && (
         <div className="bg-white rounded-lg shadow border overflow-hidden">
@@ -855,26 +862,27 @@ export default function AssetDetailPage() {
               </button>
             )}
           </div>
-          {asset.requests.length === 0 ? (
+          {asset.requests.length > 0 && <div className="p-3">{requestTable.search}</div>}
+          {requestTable.rows.length === 0 ? (
             <div className="p-12 text-center">
               <Clock className="h-12 w-12 mx-auto text-gray-400 mb-4" />
-              <p className="text-gray-500">No requests yet</p>
+              <p className="text-gray-500">{requestTable.query ? 'No matching requests' : 'No requests yet'}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200">
                 <thead className="bg-gray-50">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Requester</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Purpose</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Project</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
+                    {requestTable.header('Requester', 'Requester')}
+                    {requestTable.header('Purpose', 'Purpose')}
+                    {requestTable.header('Project', 'Project')}
+                    {requestTable.header('Status', 'Status')}
+                    {requestTable.header('Date', 'Date')}
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {asset.requests.map((request) => (
+                  {requestTable.rows.map((request) => (
                     <tr key={request.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-gray-900">{request.requester.firstName} {request.requester.lastName}</div>

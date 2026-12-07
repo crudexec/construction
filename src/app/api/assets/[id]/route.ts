@@ -71,7 +71,7 @@ export async function GET(
               select: {
                 id: true,
                 firstName: true,
-                lastName: true
+                lastName: true, email: true
               }
             },
             approvedBy: {
@@ -90,8 +90,7 @@ export async function GET(
           },
           orderBy: {
             createdAt: 'desc'
-          },
-          take: 10
+          }
         },
         maintenanceSchedules: {
           where: {

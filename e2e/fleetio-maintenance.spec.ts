@@ -57,7 +57,7 @@ test('imported service and work-order source details are visible and linked', as
   await page.goto(`/dashboard/assets/${fixture.assetId}?tab=maintenance`)
   const history = page.getByRole('region', { name: 'Imported service history' })
   await expect(history.getByText('Historical filter service')).toBeVisible()
-  await expect(history.getByText(/Recorded by: Original Author/)).toBeVisible()
+  await expect(history.getByRole('cell', { name: 'Original Author' })).toBeVisible()
   await history.getByText('Fleetio source details', { exact: true }).click()
   await expect(history.getByText('Preserved historical note')).toBeVisible()
   await history.getByRole('link', { name: 'Included in Fleetio WO #42' }).click()

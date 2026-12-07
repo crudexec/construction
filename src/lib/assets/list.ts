@@ -10,7 +10,9 @@ const sortExpressions = {
   status: Prisma.sql`COALESCE(s.name, a.status::text)`,
   location: Prisma.sql`LOWER(COALESCE(c.title, y.name, NULLIF(a."currentLocation", ''), 'zzz'))`,
   assignee: Prisma.sql`LOWER(COALESCE(u."firstName" || ' ' || u."lastName", 'zzz'))`,
-  cost: Prisma.sql`COALESCE(a."purchaseCost", 0)`,
+  cost: Prisma.sql`a."purchaseCost"`,
+  hours: Prisma.sql`"hours"`,
+  licensePlate: Prisma.sql`LOWER(NULLIF(a."licensePlate", ''))`,
 }
 
 export class AssetListValidationError extends Error {}
@@ -57,7 +59,8 @@ export function parseAssetListParams(params: URLSearchParams) {
   if (search.length > 200) throw new AssetListValidationError('Search must be 200 characters or fewer')
   if (!Object.hasOwn(sortExpressions, sortField)) throw new AssetListValidationError('Invalid sort field')
   if (sortDirection !== 'asc' && sortDirection !== 'desc') throw new AssetListValidationError('Invalid sort direction')
-  return { page, pageSize, types, statuses, categories, search, sortField: sortField as keyof typeof sortExpressions, sortDirection }
+  const includePhoto = params.get('includePhoto') === '1'
+  return { page, pageSize, types, statuses, categories, search, includePhoto, sortField: sortField as keyof typeof sortExpressions, sortDirection }
 }
 
 type AssetListParams = ReturnType<typeof parseAssetListParams>
@@ -67,14 +70,18 @@ type AssetListParams = ReturnType<typeof parseAssetListParams>
 const assetListSelect = {
   id: true, equipmentId: true, name: true, category: true, type: true,
   serialNumber: true, make: true, model: true, year: true, status: true,
-  currentLocation: true, purchaseCost: true,
+  currentLocation: true, purchaseCost: true, licensePlate: true,
   currentProject: { select: { title: true } },
   currentYard: { select: { name: true } },
   currentAssignee: { select: { id: true, firstName: true, lastName: true } },
   statusDefinition: { select: { id: true, name: true, baseStatus: true, color: true } },
 } satisfies Prisma.AssetSelect
 
-export type AssetListItem = Prisma.AssetGetPayload<{ select: typeof assetListSelect }>
+const photoSelect = { id: true, fileName: true, fileSize: true, mimeType: true, url: true } satisfies Prisma.AssetAttachmentSelect
+export type AssetListItem = Prisma.AssetGetPayload<{ select: typeof assetListSelect }> & {
+  hours: number | null
+  attachments?: Prisma.AssetAttachmentGetPayload<{ select: typeof photoSelect }>[]
+}
 export interface AssetListResponse {
   data: AssetListItem[]
   pagination: { page: number; pageSize: number; total: number; totalPages: number }
@@ -91,6 +98,7 @@ export async function listAssets(tx: Prisma.TransactionClient, companyId: string
     ? Prisma.sql`LOWER(COALESCE(a.category, '')) IN (${Prisma.join(params.categories.map(category => Prisma.sql`LOWER(${category})`))})` : Prisma.sql`FALSE`)
   const where = Prisma.join(conditions, ' AND ')
   // STRPOS preserves literal substring search: %, _ and backslashes aren't wildcards.
+  const plateSearch = params.search.replace(/[-\s]/g, '').toLowerCase()
   const search = params.search ? Prisma.sql`(
     STRPOS(LOWER(a.name), LOWER(${params.search})) > 0 OR
     STRPOS(LOWER(a."equipmentId"), LOWER(${params.search})) > 0 OR
@@ -98,7 +106,9 @@ export async function listAssets(tx: Prisma.TransactionClient, companyId: string
     STRPOS(LOWER(a."serialNumber"), LOWER(${params.search})) > 0 OR
     STRPOS(LOWER(a.make), LOWER(${params.search})) > 0 OR
     STRPOS(LOWER(a.model), LOWER(${params.search})) > 0 OR
-    STRPOS(LOWER(a."currentLocation"), LOWER(${params.search})) > 0
+    STRPOS(LOWER(a."currentLocation"), LOWER(${params.search})) > 0 OR
+    STRPOS(LOWER(a."licensePlate"), LOWER(${params.search})) > 0 OR
+    (${plateSearch} <> '' AND STRPOS(REGEXP_REPLACE(LOWER(a."licensePlate"), '[-[:space:]]', '', 'g'), ${plateSearch}) > 0)
   )` : Prisma.sql`TRUE`
 
   // Summary retains the existing type/status/category scope; text search only
@@ -126,16 +136,30 @@ export async function listAssets(tx: Prisma.TransactionClient, companyId: string
         : Prisma.empty
   const direction = params.sortDirection === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`
   // Stable tie breakers prevent equal sort values from moving between pages.
-  const ids = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-    SELECT a.id FROM "Asset" a ${joins}
+  const ids = await tx.$queryRaw<Array<{ id: string; hours: number | null }>>(Prisma.sql`
+    SELECT a.id, (
+      SELECT r.value FROM "AssetMeterReading" r
+      WHERE r."assetId" = a.id AND r."readingType" = 'HOURS'
+      ORDER BY r."recordedAt" DESC, r."createdAt" DESC, r.id DESC LIMIT 1
+    ) AS hours FROM "Asset" a ${joins}
     WHERE ${where} AND ${search}
-    ORDER BY ${sortExpressions[params.sortField]} ${direction}, a."createdAt" DESC, a.id ASC
+    ORDER BY ${sortExpressions[params.sortField]} ${direction} NULLS LAST, a."createdAt" DESC, a.id ASC
     LIMIT ${params.pageSize} OFFSET ${(page - 1) * params.pageSize}
   `)
   const rows = await tx.asset.findMany({
     where: { companyId, id: { in: ids.map(asset => asset.id) } },
-    select: assetListSelect,
+    select: {
+      ...assetListSelect,
+      ...(params.includePhoto && {
+        attachments: {
+          where: { category: 'PHOTO' },
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          take: 1,
+          select: photoSelect,
+        },
+      }),
+    },
   })
   const rowsById = new Map(rows.map(asset => [asset.id, asset]))
-  return { data: ids.map(({ id }) => rowsById.get(id)!), pagination, summary }
+  return { data: ids.map(({ id, hours }) => ({ ...rowsById.get(id)!, hours })), pagination, summary }
 }

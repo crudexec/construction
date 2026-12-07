@@ -1,31 +1,28 @@
 'use client'
 
 import { useState } from 'react'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams } from 'next/navigation'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
-import { ArrowLeft, AlertCircle, Trash2, Upload, FileText, Link2 } from 'lucide-react'
+import { ArrowLeft, AlertCircle, Upload, FileText, Pencil } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { useCurrency } from '@/hooks/useCurrency'
-import { DatePicker } from '@/components/ui/date-picker'
+import { formatSchedule } from '@/lib/work-orders/schedule'
 import { ImportSourceDetails } from '@/components/assets/import-source-details'
 
-interface WorkOrderDetail {
-  asset?: { id: string; name: string } | null
+import { OrderIssues, type OrderIssue } from '@/components/work-orders/order-issues'
+import { WorkOrderStatusSelect } from '@/components/work-orders/work-order-status-select'
+import { WorkOrderEditor } from '@/components/work-orders/work-order-editor'
+import { WorkOrderDescription } from '@/components/work-orders/description-editor'
+import { orderDraft, type EditableWorkOrder } from '@/lib/work-orders/draft'
+
+interface WorkOrderDetail extends EditableWorkOrder {
+  createdAt: string
   sourceData?: unknown
   sourceCreatedByName?: string | null
-  id: string
-  title: string
-  description: string | null
   status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED'
-  scheduledDate: string | null
-  estimatedDuration: number | null
-  actualDuration: number | null
-  estimatedCost: number | null
-  actualCost: number | null
-  assignedTo: { id: string; firstName: string; lastName: string } | null
   createdBy: { id: string; firstName: string; lastName: string }
-  issues: { issue: { id: string; title: string; status: string; asset: { id: string; name: string } } }[]
+  issues: { issue: OrderIssue }[]
   comments: { id: string; content: string; createdAt: string; author: { id: string; firstName: string; lastName: string } }[]
   attachments: { id: string; fileName: string; fileSize: number; url: string; createdAt: string }[]
 }
@@ -43,13 +40,6 @@ async function fetchWorkOrder(id: string): Promise<WorkOrderDetail> {
   return response.json()
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  SCHEDULED: 'bg-blue-100 text-blue-800',
-  IN_PROGRESS: 'bg-orange-100 text-orange-800',
-  COMPLETED: 'bg-green-100 text-green-800',
-  CANCELLED: 'bg-gray-100 text-gray-800'
-}
-
 function formatFileSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
@@ -58,35 +48,15 @@ function formatFileSize(bytes: number) {
 
 export default function WorkOrderDetailPage() {
   const params = useParams()
-  const router = useRouter()
   const queryClient = useQueryClient()
   const { format: formatCurrency } = useCurrency()
   const id = params.id as string
   const [commentDraft, setCommentDraft] = useState('')
-  const [actualCostDraft, setActualCostDraft] = useState('')
-  const [actualDurationDraft, setActualDurationDraft] = useState('')
+  const [editing, setEditing] = useState<WorkOrderDetail | null>(null)
 
   const { data: wo, isLoading, refetch } = useQuery({
-    queryKey: ['work-order', id],
+    queryKey: ['work-order', id], refetchOnWindowFocus: 'always',
     queryFn: () => fetchWorkOrder(id)
-  })
-
-  const updateMutation = useMutation({
-    mutationFn: async (data: Record<string, unknown>) => {
-      const response = await fetch(`/api/work-orders/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${getToken()}` },
-        body: JSON.stringify(data)
-      })
-      const result = await response.json()
-      if (!response.ok) throw new Error(result.error || 'Failed to update work order')
-      return result
-    },
-    onSuccess: () => {
-      toast.success('Updated')
-      refetch()
-    },
-    onError: (error: Error) => toast.error(error.message)
   })
 
   const commentMutation = useMutation({
@@ -120,19 +90,12 @@ export default function WorkOrderDetailPage() {
       if (!response.ok) throw new Error(result.error || 'Failed to upload')
       return result
     },
-    onSuccess: () => { toast.success('Uploaded'); refetch() },
-    onError: (error: Error) => toast.error(error.message)
-  })
-
-  const unlinkIssueMutation = useMutation({
-    mutationFn: async (issueId: string) => {
-      const response = await fetch(`/api/work-orders/${id}/issues?issueId=${issueId}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${getToken()}` }
-      })
-      if (!response.ok) throw new Error('Failed to remove issue')
+    onSuccess: () => {
+      toast.success('Uploaded')
+      refetch()
+      queryClient.invalidateQueries({ queryKey: ['asset-files'] })
     },
-    onSuccess: () => refetch()
+    onError: (error: Error) => toast.error(error.message)
   })
 
   if (isLoading) {
@@ -156,35 +119,29 @@ export default function WorkOrderDetailPage() {
   return (
     <div className="space-y-6 max-w-4xl">
       <div className="flex items-center space-x-4">
-        <button onClick={() => router.back()} className="text-gray-600 hover:text-gray-900">
+        <Link href="/dashboard/assets/work-orders" aria-label="Back to Work Orders" className="text-gray-600 hover:text-gray-900">
           <ArrowLeft className="h-6 w-6" />
-        </button>
+        </Link>
         <div className="flex-1">
           <h1 className="text-2xl font-bold text-gray-900">{wo.title}</h1>
-          {wo.description && <p className="text-gray-600 mt-1">{wo.description}</p>}
           {wo.asset && <Link className="text-sm text-primary-700" href={`/dashboard/assets/${wo.asset.id}`}>{wo.asset.name}</Link>}
           <ImportSourceDetails value={wo.sourceData} />
         </div>
-        <span className={`text-sm px-3 py-1 rounded-full font-medium ${STATUS_STYLES[wo.status]}`}>{wo.status.replace('_', ' ')}</span>
+        <WorkOrderStatusSelect order={wo} label="Work order status" disabled={!!editing}>
+          <button type="button" onClick={() => setEditing(wo)}
+            className="flex items-center gap-2 rounded-md border bg-white px-3 py-2 text-sm font-medium"><Pencil size={15} />Edit work order</button>
+        </WorkOrderStatusSelect>
       </div>
 
+      <section aria-label="Description" className="rounded-lg border bg-white p-6 shadow-sm">
+        <h2 className="mb-3 text-lg font-medium text-gray-900">Description</h2>
+        {wo.descriptionFormat ? <WorkOrderDescription value={wo.descriptionFormat} /> :
+          <p className="whitespace-pre-wrap break-words text-base leading-7">{wo.description || 'No description added.'}</p>}
+      </section>
       <div className="bg-white rounded-lg shadow border p-6 grid grid-cols-2 md:grid-cols-4 gap-4">
         <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">Status</label>
-          <select
-            value={wo.status}
-            onChange={(e) => updateMutation.mutate({ status: e.target.value })}
-            className="w-full border border-gray-300 rounded-md px-2 py-1.5 text-sm"
-          >
-            <option value="SCHEDULED">Scheduled</option>
-            <option value="IN_PROGRESS">In Progress</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-gray-500 mb-1">Scheduled Date</label>
-          <p className="text-sm text-gray-900 py-1.5">{wo.scheduledDate ? new Date(wo.scheduledDate).toLocaleDateString() : '—'}</p>
+          <label className="block text-xs font-medium text-gray-500 mb-1">Scheduled</label>
+          <p className="text-sm text-gray-900 py-1.5">{formatSchedule(wo.scheduledDate, wo.scheduledEndDate)}</p>
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">Assigned To</label>
@@ -200,10 +157,7 @@ export default function WorkOrderDetailPage() {
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">Actual Duration (hrs)</label>
-          <div className="flex gap-1">
-            <input type="number" step="0.5" value={actualDurationDraft} onChange={(e) => setActualDurationDraft(e.target.value)} placeholder={wo.actualDuration != null ? String(wo.actualDuration) : '—'} className="w-full border border-gray-300 rounded-md px-2 py-1 text-sm" />
-            <button onClick={() => actualDurationDraft && updateMutation.mutate({ actualDuration: parseFloat(actualDurationDraft) })} className="text-xs bg-gray-100 px-2 rounded-md hover:bg-gray-200">Set</button>
-          </div>
+          <p className="text-sm text-gray-900 py-1.5">{wo.actualDuration ?? '—'}</p>
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">Estimated Cost</label>
@@ -211,33 +165,19 @@ export default function WorkOrderDetailPage() {
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-500 mb-1">Actual Cost</label>
-          <div className="flex gap-1">
-            <input type="number" step="0.01" value={actualCostDraft} onChange={(e) => setActualCostDraft(e.target.value)} placeholder={wo.actualCost != null ? String(wo.actualCost) : '—'} className="w-full border border-gray-300 rounded-md px-2 py-1 text-sm" />
-            <button onClick={() => actualCostDraft && updateMutation.mutate({ actualCost: parseFloat(actualCostDraft) })} className="text-xs bg-gray-100 px-2 rounded-md hover:bg-gray-200">Set</button>
-          </div>
+          <p className="text-sm text-gray-900 py-1.5">{wo.actualCost != null ? formatCurrency(wo.actualCost) : '—'}</p>
         </div>
-      </div>
-
-      <div className="bg-white rounded-lg shadow border p-6">
-        <h3 className="text-lg font-medium text-gray-900 mb-3 flex items-center gap-2"><Link2 className="h-4 w-4" /> Bundled Issues</h3>
-        {wo.issues.length === 0 ? (
-          <p className="text-sm text-gray-400">No issues bundled</p>
-        ) : (
-          <div className="space-y-2">
-            {wo.issues.map(({ issue }) => (
-              <div key={issue.id} className="flex items-center justify-between border rounded-md p-3">
-                <div>
-                  <Link href={`/dashboard/assets/${issue.asset.id}?tab=issues`} className="text-sm font-medium text-primary-600 hover:text-primary-800">{issue.title}</Link>
-                  <p className="text-xs text-gray-400">{issue.asset.name} · {issue.status.replace('_', ' ')}</p>
-                </div>
-                <button onClick={() => unlinkIssueMutation.mutate(issue.id)} className="text-gray-400 hover:text-red-600">
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
+        {[['Created', wo.createdAt], ['Last updated', wo.updatedAt]].map(([label, value]) => (
+          <div key={label}>
+            <p className="text-xs font-medium text-gray-500">{label}</p>
+            <time dateTime={value} className="text-sm text-gray-900">{new Date(value).toLocaleString()}</time>
           </div>
-        )}
+        ))}
       </div>
+      {editing && <WorkOrderEditor modal initial={orderDraft(editing)} order={editing}
+        onTransfer={() => setEditing(null)} onClose={() => setEditing(null)} onSaved={() => setEditing(null)} />}
+
+      <OrderIssues orderId={id} assetId={wo.asset?.id} links={wo.issues} />
 
       <div className="bg-white rounded-lg shadow border p-6">
         <h3 className="text-lg font-medium text-gray-900 mb-3 flex items-center gap-2"><FileText className="h-4 w-4" /> Attachments</h3>

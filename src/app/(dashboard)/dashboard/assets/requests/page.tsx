@@ -12,6 +12,7 @@ import {
   AlertCircle
 } from 'lucide-react'
 import Link from 'next/link'
+import { useFleetTable } from '@/components/assets/use-fleet-table'
 
 interface AssetRequest {
   id: string
@@ -44,48 +45,10 @@ interface AssetRequest {
   }
 }
 
-async function fetchAllRequests(status?: string) {
-  const token = document.cookie
-    .split('; ')
-    .find(row => row.startsWith('auth-token='))
-    ?.split('=')[1]
-
-  // We'll fetch all assets and collect their requests
-  const response = await fetch('/api/assets', {
-    headers: {
-      'Authorization': `Bearer ${token}`,
-      'Cookie': document.cookie
-    }
-  })
-
-  if (!response.ok) throw new Error('Failed to fetch assets')
-
-  const assets = await response.json()
-
-  // Fetch requests for each asset
-  const allRequests: AssetRequest[] = []
-  for (const asset of assets) {
-    const reqResponse = await fetch(`/api/assets/${asset.id}/requests`, {
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Cookie': document.cookie
-      }
-    })
-    if (reqResponse.ok) {
-      const requests = await reqResponse.json()
-      allRequests.push(...requests.map((r: any) => ({ ...r, asset })))
-    }
-  }
-
-  // Sort by created date descending
-  allRequests.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-
-  // Filter by status if specified
-  if (status && status !== 'all') {
-    return allRequests.filter(r => r.status === status)
-  }
-
-  return allRequests
+async function fetchAllRequests(): Promise<AssetRequest[]> {
+  const response = await fetch('/api/asset-requests')
+  if (!response.ok) throw new Error('Could not load asset requests.')
+  return response.json()
 }
 
 const getRequestStatusBadge = (status: string) => {
@@ -111,10 +74,16 @@ export default function AssetRequestsPage() {
   const queryClient = useQueryClient()
   const [filterStatus, setFilterStatus] = useState<string>('all')
 
-  const { data: requests = [], isLoading } = useQuery({
-    queryKey: ['asset-requests', filterStatus],
-    queryFn: () => fetchAllRequests(filterStatus)
+  const { data: requests = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ['asset-requests'],
+    queryFn: fetchAllRequests
   })
+
+  const table = useFleetTable(requests.filter(r => filterStatus === 'all' || r.status === filterStatus), {
+    Asset: r => [r.asset.equipmentId, r.asset.name, r.asset.type].filter(Boolean).join(' '),
+    Requester: r => [r.requester.firstName, r.requester.lastName, r.requester.email].filter(Boolean).join(' '),
+    Purpose: r => r.purpose, Project: r => r.project?.title, Status: r => r.status, Date: r => new Date(r.createdAt)
+  }, 'asset requests')
 
   const approveMutation = useMutation({
     mutationFn: async (requestId: string) => {
@@ -136,6 +105,7 @@ export default function AssetRequestsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['asset-requests'] })
+      queryClient.invalidateQueries({ queryKey: ['asset'] })
       queryClient.invalidateQueries({ queryKey: ['assets'] })
     }
   })
@@ -161,6 +131,7 @@ export default function AssetRequestsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['asset-requests'] })
+      queryClient.invalidateQueries({ queryKey: ['asset'] })
     }
   })
 
@@ -185,12 +156,14 @@ export default function AssetRequestsPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['asset-requests'] })
+      queryClient.invalidateQueries({ queryKey: ['asset'] })
       queryClient.invalidateQueries({ queryKey: ['assets'] })
     }
   })
 
   const pendingCount = requests.filter((r: AssetRequest) => r.status === 'PENDING').length
 
+  if (isError) return <p role="alert">Could not load asset requests. <button onClick={() => refetch()}>Retry</button></p>
   if (isLoading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -232,8 +205,9 @@ export default function AssetRequestsPage() {
 
       {/* Filters */}
       <div className="bg-white p-4 rounded-lg shadow border">
-        <div className="flex gap-3">
-          <select
+        <div className="flex flex-wrap gap-3">
+          {table.search}
+          <select aria-label="Filter requests by status"
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
             className="border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
@@ -247,46 +221,35 @@ export default function AssetRequestsPage() {
         </div>
       </div>
 
+      {(approveMutation.error || rejectMutation.error || returnMutation.error) &&
+        <p role="alert">{(approveMutation.error || rejectMutation.error || returnMutation.error)?.message}</p>}
       {/* Requests Table */}
       <div className="bg-white rounded-lg shadow overflow-hidden">
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-gray-200">
             <thead className="bg-gray-50">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Asset
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Requester
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Purpose
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Project
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Status
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  Date
-                </th>
+                {table.header('Asset', 'Asset')}
+                {table.header('Requester', 'Requester')}
+                {table.header('Purpose', 'Purpose')}
+                {table.header('Project', 'Project')}
+                {table.header('Status', 'Status')}
+                {table.header('Date', 'Date')}
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                   Actions
                 </th>
               </tr>
             </thead>
             <tbody className="bg-white divide-y divide-gray-200">
-              {requests.length === 0 ? (
+              {table.rows.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
                     <Package className="h-12 w-12 mx-auto text-gray-400 mb-4" />
                     <p className="text-lg font-medium">No requests found</p>
-                    <p className="text-sm">Asset requests will appear here</p>
                   </td>
                 </tr>
               ) : (
-                requests.map((request: AssetRequest) => (
+                table.rows.map((request: AssetRequest) => (
                   <tr key={request.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <Link

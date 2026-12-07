@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { parseTasks, taskOrder } from '@/lib/maintenance/template'
+import { IssueLinkError } from '@/lib/work-orders/issue-links'
 import { prisma } from '@/lib/prisma'
 import { validateUser } from '@/lib/auth'
 
@@ -38,7 +40,8 @@ export async function GET(
       prisma.assetServiceEntry.findMany({ where: { assetId: id }, include: { workOrder: { select: { id: true, title: true } } }, orderBy: [{ performedDate: 'desc' }, { id: 'asc' }] }),
       prisma.maintenanceSchedule.findMany({
         where: { assetId: id },
-        orderBy: { nextDueDate: 'asc' }
+        orderBy: { nextDueDate: 'asc' },
+        include: { tasks: { orderBy: taskOrder } }
       }),
       prisma.maintenanceRecord.findMany({
         where: { assetId: id },
@@ -57,12 +60,19 @@ export async function GET(
             }
           }
         },
-        orderBy: { performedDate: 'desc' },
-        take: 20
+        orderBy: [{ performedDate: 'desc' }, { id: 'asc' }],
+        take: request.nextUrl.searchParams.get('history') === 'all' ? undefined : 20
       })
     ])
 
-    return NextResponse.json({ schedules, records, importedRecords })
+    const applied = schedules.length ? await prisma.assetIssue.findMany({
+      where: { assetId: id, OR: schedules.map(s => ({ maintenanceTask: { scheduleId: s.id }, maintenanceCycle: s.cycle })) },
+      select: { id: true, maintenanceTaskId: true }
+    }) : []
+    const issuesByTask = new Map(applied.map(issue => [issue.maintenanceTaskId, issue.id]))
+    return NextResponse.json({ schedules: schedules.map(s => ({ ...s,
+      tasks: s.tasks.map(task => ({ ...task, issueId: issuesByTask.get(task.id) ?? null }))
+    })), records, importedRecords })
 
   } catch (error) {
     console.error('Error fetching maintenance data:', error)
@@ -108,7 +118,7 @@ export async function POST(
     const body = await request.json()
     const { title, description, type, intervalDays, nextDueDate, alertUserIds, estimatedCost, assignedToId } = body
 
-    if (!title) {
+    if (typeof title !== 'string' || !title.trim()) {
       return NextResponse.json(
         { error: 'Title is required' },
         { status: 400 }
@@ -122,14 +132,14 @@ export async function POST(
       )
     }
 
-    if (type === 'RECURRING' && (!intervalDays || intervalDays < 1)) {
+    if (type === 'RECURRING' && (!Number.isInteger(intervalDays) || intervalDays < 1)) {
       return NextResponse.json(
         { error: 'Interval days is required for recurring schedules' },
         { status: 400 }
       )
     }
 
-    if (!nextDueDate) {
+    if (!nextDueDate || !Number.isFinite(new Date(nextDueDate).getTime())) {
       return NextResponse.json(
         { error: 'Next due date is required' },
         { status: 400 }
@@ -163,10 +173,11 @@ export async function POST(
       }
     }
 
+    const tasks = parseTasks(body.tasks === undefined ? [{ title, description }] : body.tasks)
     const schedule = await prisma.maintenanceSchedule.create({
       data: {
         assetId: id,
-        title,
+        title: title.trim(),
         description: description || null,
         type,
         intervalDays: type === 'RECURRING' ? intervalDays : null,
@@ -174,13 +185,15 @@ export async function POST(
         alertUserIds: alertUserIds || [],
         estimatedCost: estimatedCost ?? null,
         assignedToId: assignedToId || null,
-        isActive: true
+        isActive: true,
+        tasks: { create: tasks.map(({ title, description }, position) => ({ title, description, position })) }
       }
     })
 
     return NextResponse.json(schedule, { status: 201 })
 
   } catch (error) {
+    if (error instanceof IssueLinkError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error('Error creating maintenance schedule:', error)
     return NextResponse.json(
       { error: 'Failed to create maintenance schedule' },
