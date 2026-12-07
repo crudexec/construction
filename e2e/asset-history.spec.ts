@@ -211,3 +211,96 @@ test('browser refreshes after edits, retries errors, and distinguishes empty his
   await page.goto(`/dashboard/assets/${empty.id}?tab=history`)
   await expect(region).toContainText('No history events have been recorded yet.')
 })
+
+test('opens current and historical work orders from the asset detail tab', async ({ page, request }) => {
+  const { assetId, companyId, userId } = fixture
+  const scheduled = await prisma.workOrder.create({
+    data: { assetId, companyId, createdById: userId, title: 'Tire and Brakes', scheduledDate: new Date('2026-12-04') },
+  })
+  const other = await prisma.asset.create({ data: { companyId, name: 'Shop van', type: 'VEHICLE' } })
+  await prisma.workOrder.create({ data: { assetId: other.id, companyId, createdById: userId, title: 'Van service' } })
+  const headers = await auth(request)
+  const response = await request.get(`/api/work-orders?assetId=${assetId}`, { headers })
+  expect(response.ok()).toBeTruthy()
+  expect((await response.json()).map((row: { id: string }) => row.id).sort()).toEqual([scheduled.id, fixture.orderId].sort())
+
+  await login(page, fixture.email, password)
+  await page.goto(`/dashboard/assets/${assetId}`)
+  await page.getByRole('button', { name: 'Work Orders', exact: true }).click()
+  const titles = page.getByRole('table').getByRole('link')
+  await expect(titles).toHaveCount(2)
+  await expect(page.getByLabel('Filter by asset')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Sort by Scheduled' }).click()
+  await expect(titles).toHaveText(['Tire and Brakes', 'Repair hydraulics'])
+  const status = page.getByLabel('Filter by status')
+  await status.selectOption('COMPLETED')
+  await expect(titles).toHaveText(['Repair hydraulics'])
+  await status.selectOption('SCHEDULED')
+  await expect(titles).toHaveText(['Tire and Brakes'])
+  await titles.click()
+  await expect(page.getByRole('heading', { name: 'Tire and Brakes' })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(new RegExp(assetId + '[?]tab=work-orders$'))
+  await page.reload()
+  await expect(titles).toHaveCount(2)
+})
+
+test('shows original issue and work order uploads once in the owning vehicle’s photos and documents', async ({ page, request }) => {
+  const headers = await auth(request)
+  const { assetId, companyId, userId, issueId, orderId } = fixture
+  const tab = `/dashboard/assets/${assetId}?tab=attachments`
+  const list = `/api/assets/${assetId}/attachments`
+  const other = await prisma.asset.create({ data: { companyId, name: 'Other truck', type: 'VEHICLE' } })
+  const directOrder = await prisma.workOrder.create({ data: { assetId, companyId, createdById: userId, title: 'Tire and Brakes' } })
+  // The original issue is closed and falls beyond the first page of issues.
+  await prisma.assetIssue.createMany({ data: Array.from({ length: 26 }, (_, i) => ({ assetId, title: 'Later repair ' + i })) })
+  const pdf = await page.pdf()
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aC1sAAAAASUVORK5CYII=', 'base64')
+  const cleanup: string[] = []
+  async function upload(url: string, name: string, mimeType: string, buffer: Buffer, category?: string) {
+    const response = await request.post(url, { headers, multipart: { ...(category ? { category } : {}), file: { name, mimeType, buffer } } })
+    expect(response.status()).toBe(201)
+    const result = await response.json()
+    cleanup.push(url + '?attachmentId=' + result.id)
+    return result.url as string
+  }
+
+  try {
+    await login(page, fixture.email, password)
+    await page.goto(tab)
+    await expect(page.getByText('No photos uploaded yet')).toBeVisible()
+    const photoUrl = await upload(`/api/assets/issues/${issueId}/attachments`, 'repair-photo.png', 'image/png', png)
+    const pdfUrl = await upload(`/api/work-orders/${directOrder.id}/attachments`, 'brake-repair.pdf', 'application/pdf', pdf)
+    await upload(`/api/work-orders/${orderId}/attachments`, 'legacy-work.pdf', 'application/pdf', pdf)
+    await upload(list, 'asset-manual.pdf', 'application/pdf', pdf, 'DOCUMENT')
+    await page.getByRole('button', { name: 'Overview', exact: true }).click()
+    await page.getByRole('button', { name: 'Photos & Documents' }).click()
+    for (const [name, url, bytes] of [
+      ['repair-photo.png', photoUrl, png], ['brake-repair.pdf', pdfUrl, pdf]
+    ] as const) {
+      const link = page.getByRole('link', { name, exact: true })
+      await expect(link).toHaveCount(1)
+      await expect(link).toHaveAttribute('href', url)
+      await expect(link).toHaveAttribute('target', '_blank')
+      const file = await page.request.get(url)
+      expect(file.ok()).toBeTruthy()
+      expect(await file.body()).toEqual(bytes)
+    }
+    await expect(page.getByRole('link', { name: 'legacy-work.pdf' })).toHaveCount(1)
+    await expect(page.getByRole('button', { name: 'Delete asset-manual.pdf' })).toBeVisible()
+    await page.getByRole('link', { name: 'Work order · Tire and Brakes' }).click()
+    await expect(page.getByRole('heading', { name: 'Tire and Brakes' })).toBeVisible()
+    await page.goBack()
+    await page.getByRole('link', { name: 'Issue · Hydraulic leak' }).click()
+    await expect(page.getByRole('button', { name: 'Hydraulic leak', exact: true })).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByRole('link', { name: 'repair-photo.png' })).toBeVisible()
+    await page.goto(`/dashboard/assets/${other.id}?tab=attachments`)
+    await expect(page.getByText('No photos uploaded yet')).toBeVisible()
+    await expect(page.getByText('No documents uploaded yet')).toBeVisible()
+    expect((await request.get(`/api/assets/${fixture.otherAssetId}/attachments`, { headers })).status()).toBe(404)
+    expect((await request.get(list)).status()).toBe(401)
+  } finally {
+    for (const url of cleanup) expect((await request.delete(url, { headers })).ok()).toBeTruthy()
+  }
+  expect(await (await request.get(list, { headers })).json()).toEqual([])
+})
