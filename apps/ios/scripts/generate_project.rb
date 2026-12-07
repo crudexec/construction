@@ -11,6 +11,7 @@ Dir.glob(File.join(root, 'BuildFlo', '**', '*.swift')).sort.each do |path|
 end
 resources = app_group.new_file('Resources/Assets.xcassets')
 app.resources_build_phase.add_file_reference(resources)
+app.resources_build_phase.add_file_reference(app_group.new_file('Resources/PrivacyInfo.xcprivacy'))
 Dir.glob(File.join(root, 'BuildFlo/Resources', '*.png')).sort.each { |path| app.resources_build_phase.add_file_reference(app_group.new_file('Resources/' + File.basename(path))) }
 app.build_configurations.each do |config|
   config.build_settings.merge!({ 'PRODUCT_BUNDLE_IDENTIFIER' => 'com.buildflo.ios', 'SWIFT_VERSION' => '5.0', 'TARGETED_DEVICE_FAMILY' => '1,2', 'GENERATE_INFOPLIST_FILE' => 'YES', 'INFOPLIST_KEY_CFBundleDisplayName' => 'BuildFlo', 'INFOPLIST_KEY_UILaunchScreen_Generation' => 'YES', 'INFOPLIST_KEY_UIApplicationSceneManifest_Generation' => 'YES', 'INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone' => 'UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight', 'INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad' => 'UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight', 'INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace' => 'YES', 'MARKETING_VERSION' => '0.1.0', 'CURRENT_PROJECT_VERSION' => '1', 'CODE_SIGN_STYLE' => 'Automatic', 'ASSETCATALOG_COMPILER_APPICON_NAME' => 'AppIcon', 'SWIFT_EMIT_LOC_STRINGS' => 'YES', 'SUPPORTS_MACCATALYST' => 'NO' })

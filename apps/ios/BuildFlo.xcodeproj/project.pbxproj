@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		34BC7550394E486581C7FCBB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = D4CA5CEAB94B49CDBE13EA44 /* PrivacyInfo.xcprivacy */; };
 		036B77BC663711B6D224FF2F /* ProjectEditors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B82E83398CAE72707FAFF1A /* ProjectEditors.swift */; };
 		161F1E44E5EFBB7C9E495C02 /* DemoTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65AA0F8169EE21F61BAF6E7A /* DemoTransport.swift */; };
 		E4F3102873DA48E295AC48C2 /* DemoFleet.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC43EA02090041AA988CFDA0 /* DemoFleet.swift */; };
@@ -72,6 +73,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		D4CA5CEAB94B49CDBE13EA44 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = Resources/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		018C67ED9C161CD70F547C3A /* Components.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Components.swift; path = Views/Components.swift; sourceTree = "<group>"; };
 		0F48D44B1535760F8BB02E8D /* Vendor.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Vendor.swift; path = Models/Vendor.swift; sourceTree = "<group>"; };
 		0F4A75F13DEAA3F046C6A672 /* AssetDetailView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AssetDetailView.swift; path = Views/AssetDetailView.swift; sourceTree = "<group>"; };
@@ -195,6 +197,7 @@
 				A45C8E20CB3C2209A39163C6 /* VendorDetailView.swift */,
 				A8DD7CCD0D51EEBCC650A06E /* VendorEditor.swift */,
 				287C9AF7846D8310E998D5E7 /* Assets.xcassets */,
+				D4CA5CEAB94B49CDBE13EA44 /* PrivacyInfo.xcprivacy */,
 				F8D37D6DFBB65ADC26C54612 /* BuildFloIcon60@2x.png */,
 				E351955EA3E8FDF9F744AD09 /* BuildFloIcon60@3x.png */,
 				2B006CB11EB9543DFC3B26A7 /* BuildFloIcon76@2x.png */,
@@ -349,6 +352,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5795B4C7468909071CB21543 /* Assets.xcassets in Resources */,
+				34BC7550394E486581C7FCBB /* PrivacyInfo.xcprivacy in Resources */,
 				6E1E2E48EB9CBD31E36D3F18 /* BuildFloIcon60@2x.png in Resources */,
 				923BAA939E3C2C2A46794F2C /* BuildFloIcon60@3x.png in Resources */,
 				59A945C9CCF4B2A1BA837A91 /* BuildFloIcon76@2x.png in Resources */,
