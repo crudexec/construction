@@ -79,7 +79,10 @@ export function AssetBulkEditor({ assetIds, onClose, onSaved }: {
             onChange={event => setEnabled({ ...enabled, [field]: event.target.checked })} />{labels[field]}
         </label>
         {enabled[field] && <div className="mt-2">
-          {field === 'type' && <AssetTypeSelect id="bulk-asset-type" value={type} onChange={setType} creating />}
+          {field === 'type' && <>
+            <label htmlFor="bulk-asset-type" className="sr-only">Asset type</label>
+            <AssetTypeSelect id="bulk-asset-type" value={type} onChange={setType} creating selectFirst={false} />
+          </>}
           {field === 'category' && <>
             {!clearCategory && <AssetCategoryField type={enabled.type && type || 'all'} value={category} onChange={setCategory} />}
             <label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={clearCategory}
