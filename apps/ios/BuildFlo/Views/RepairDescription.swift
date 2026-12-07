@@ -64,4 +64,3 @@ struct RepairDescription: UIViewRepresentable {
     }
     func updateUIView(_ view: WKWebView, context: Context) {}
 }
-

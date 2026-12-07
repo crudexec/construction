@@ -1512,6 +1512,11 @@ test('enforces company scope and stale-write checks on fleet corrections', async
     expect((await patch(base + '/inspections', resultEdit)).status()).toBe(409)
     const assetRequest = await create(base + '/requests', { purpose: 'North yard delivery' })
     expect((await (await request.get('/api/asset-requests', { headers })).json()).items.map((r: {id: string}) => r.id)).toContain(assetRequest.id)
+    const otherRequest = await create(base + '/requests', { purpose: 'North yard collection' })
+    const query = { q: 'NORTH yard', sort: 'Purpose', assetId: asset.id }
+    const list = async (direction: string) => (await request.get('/api/asset-requests', { headers, params: { ...query, direction } })).json()
+    expect(await list('asc')).toMatchObject({ total: 2, items: [{ id: otherRequest.id }, { id: assetRequest.id }] })
+    expect(await list('desc')).toMatchObject({ total: 2, items: [{ id: assetRequest.id }, { id: otherRequest.id }] })
     expect((await (await request.get('/api/asset-requests', { headers: foreignHeaders })).json()).items).toEqual([])
   } finally {
     await deleteFixtureCompany(outsider.companyId)
