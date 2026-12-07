@@ -10,6 +10,8 @@ import { Plus, Search, Package, Truck, Wrench, Settings, AlertTriangle, X, Chevr
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useCurrency } from '@/hooks/useCurrency'
+import { AssetColumnSettings, ResizeHandle, useAssetTableColumns, type ColumnId } from '@/components/assets/asset-table-columns'
+import { AssetBulkEditor } from '@/components/assets/asset-bulk-editor'
 import { AssetFilterSelect } from '@/components/assets/asset-filter-select'
 import { fetchAssetCategories } from '@/components/assets/asset-category-field'
 import { useAuthStore } from '@/store/auth'
@@ -85,14 +87,18 @@ export default function AssetsPage() {
   const typesQuery = useAssetTypes(), types = typesQuery.data || defaultAssetTypes
   const router = useRouter()
   const user = useAuthStore(state => state.user)
+  const settings = useAssetTableColumns(user?.company?.id ?? user?.companyId, user?.id)
+  const { columns, layout } = settings
   const [searchTerm, setSearchTerm] = useState('')
   const [search, setSearch] = useState('')
   const [filterType, setFilterType] = useState<string[] | null>(null)
   const [filterStatus, setFilterStatus] = useState<string[] | null>(DEFAULT_STATUSES)
   const [filterCategory, setFilterCategory] = useState<string[] | null>(null)
-  const [sortField, setSortField] = useState<string>('equipmentId')
+  const [preferredSort, setSortField] = useState<ColumnId>('equipmentId')
+  const sortField = columns.some(c => c.id === preferredSort) ? preferredSort : columns[0].id
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
   const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set())
+  const [bulkIds, setBulkIds] = useState<string[] | null>(null)
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(25)
   const { format: formatCurrency } = useCurrency()
@@ -143,13 +149,13 @@ export default function AssetsPage() {
     setSelectedRows(new Set())
   }
 
-  const handleSort = (field: string) => {
+  const handleSort = (field: ColumnId) => {
     setPage(1)
+    setSortField(field)
     if (sortField === field) {
       setSortDirection(sortDirection === 'asc' ? 'desc' : 'asc')
     } else {
-      setSortField(field)
-      setSortDirection('asc')
+      setSortDirection(field === 'hours' ? 'desc' : 'asc')
     }
   }
 
@@ -188,16 +194,41 @@ export default function AssetsPage() {
     setSearch('')
   }
 
+  function cell(asset: Asset, id: ColumnId) {
+    switch (id) {
+      case 'equipmentId': return <span className="font-semibold">{asset.equipmentId || '—'}</span>
+      case 'name': return <div className="flex min-w-0 items-center gap-1.5">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-gray-100">{getAssetTypeIcon(asset.type)}</span>
+        <div className="min-w-0">
+          <span className="block truncate font-medium text-gray-900">{asset.name}</span>
+          {asset.serialNumber && <span className="block truncate text-[10px] text-gray-500">SN: {asset.serialNumber}</span>}
+        </div>
+      </div>
+      case 'makeModel': return [asset.make, asset.model, asset.year].filter(Boolean).join(' ') || '—'
+      case 'type': return assetTypeLabel(asset.type, types)
+      case 'category': return asset.category || '—'
+      case 'status': return getStatusBadge(asset.status, asset.statusDefinition)
+      case 'location': return asset.currentProject?.title || asset.currentYard?.name || asset.currentLocation || '—'
+      case 'assignee': return asset.currentAssignee ? `${asset.currentAssignee.firstName} ${asset.currentAssignee.lastName}` : '—'
+      case 'hours': return asset.hours?.toLocaleString(undefined, { maximumFractionDigits: 3 }) ?? '—'
+      case 'cost': return asset.purchaseCost != null ? formatCurrency(asset.purchaseCost) : '—'
+      case 'licensePlate': return asset.licensePlate || '—'
+    }
+  }
+
   const { availableCount = 0, inUseCount = 0, maintenanceCount = 0, totalValue = 0 } = data?.summary ?? {}
 
   return (
     <div className="space-y-6">
+      {bulkIds && <AssetBulkEditor assetIds={bulkIds} onClose={() => setBulkIds(null)}
+        onSaved={() => { setBulkIds(null); setSelectedRows(new Set()) }} />}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center space-x-3">
           <Package className="h-8 w-8 text-primary-600" />
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Assets</h1>
             <p className="text-sm text-gray-600">Manage equipment, vehicles, tools, and service history</p>
+            {user?.role === 'ADMIN' && <Link href="/dashboard/assets/import-reviews" className="inline-flex min-h-8 items-center text-xs text-primary-700 underline underline-offset-2">Import reviews</Link>}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -240,7 +271,7 @@ export default function AssetsPage() {
                 <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 h-3.5 w-3.5 text-gray-400" />
                 <input
                   type="text"
-                  placeholder="Search ID, name..."
+                  placeholder="Search ID, name, plate…"
                   aria-label="Search assets"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
@@ -262,6 +293,7 @@ export default function AssetsPage() {
                 label="Status" ariaLabel="Filter by status" options={STATUS_OPTIONS} selected={filterStatus}
                 onChange={values => { setFilterStatus(values); resetResults() }}
               />
+              <AssetColumnSettings settings={settings} />
               {hasCustomFilters && (
                 <button
                   onClick={clearAllFilters}
@@ -274,7 +306,12 @@ export default function AssetsPage() {
             </div>
             <div className="flex items-center gap-2 text-xs text-gray-500">
               {selectedRows.size > 0 && (
-                <span className="text-primary-600 font-medium">{selectedRows.size} selected</span>
+                <>
+                  <span className="text-primary-600 font-medium">{selectedRows.size} selected</span>
+                  <button type="button" disabled={isUpdating || isError} onClick={() => setBulkIds([...selectedRows])}
+                    className="rounded bg-primary-600 px-3 py-2 font-medium text-white disabled:opacity-50">Bulk edit</button>
+                  <button type="button" onClick={() => setSelectedRows(new Set())} className="underline">Deselect all</button>
+                </>
               )}
               <span>{totalAssets} assets</span>
               <span className="hidden md:inline text-gray-300">|</span>
@@ -291,7 +328,12 @@ export default function AssetsPage() {
 
           <div className="border border-gray-300 rounded overflow-hidden">
             <div className="overflow-x-auto">
-              <table aria-busy={isUpdating} className="w-full text-xs border-collapse">
+              <table aria-label="Assets" aria-busy={isUpdating} className="table-fixed border-collapse text-xs"
+                style={{ width: 56 + columns.reduce((sum, c) => sum + (layout.widths[c.id] ?? c.width), 0) }}>
+                <colgroup>
+                  <col style={{ width: 32 }} /><col style={{ width: 24 }} />
+                  {columns.map(c => <col key={c.id} style={{ width: layout.widths[c.id] ?? c.width }} />)}
+                </colgroup>
                 <thead>
                   <tr className="bg-gray-100 border-b border-gray-300">
                     <th className="w-8 px-1 py-1.5 border-r border-gray-200">
@@ -306,45 +348,27 @@ export default function AssetsPage() {
                       />
                     </th>
                     <th className="w-6 px-1 py-1.5 border-r border-gray-200 text-center text-gray-500">#</th>
-                    <th onClick={() => handleSort('equipmentId')} className="px-2 py-1.5 border-r border-gray-200 text-left font-semibold text-gray-700 cursor-pointer hover:bg-gray-200 min-w-[110px]">
-                      <div className="flex items-center gap-1">Equipment ID <SortIcon field="equipmentId" /></div>
-                    </th>
-                    <th onClick={() => handleSort('name')} className="px-2 py-1.5 border-r border-gray-200 text-left font-semibold text-gray-700 cursor-pointer hover:bg-gray-200 min-w-[190px]">
-                      <div className="flex items-center gap-1">Asset <SortIcon field="name" /></div>
-                    </th>
-                    <th onClick={() => handleSort('makeModel')} className="px-2 py-1.5 border-r border-gray-200 text-left font-semibold text-gray-700 cursor-pointer hover:bg-gray-200 min-w-[140px]">
-                      <div className="flex items-center gap-1">Make / Model <SortIcon field="makeModel" /></div>
-                    </th>
-                    <th onClick={() => handleSort('type')} className="px-2 py-1.5 border-r border-gray-200 text-left font-semibold text-gray-700 cursor-pointer hover:bg-gray-200 w-24">
-                      <div className="flex items-center gap-1">Type <SortIcon field="type" /></div>
-                    </th>
-                    <th onClick={() => handleSort('category')} className="px-2 py-1.5 border-r border-gray-200 text-left font-semibold text-gray-700 cursor-pointer hover:bg-gray-200 min-w-[110px]">
-                      <div className="flex items-center gap-1">Category <SortIcon field="category" /></div>
-                    </th>
-                    <th onClick={() => handleSort('status')} className="px-2 py-1.5 border-r border-gray-200 text-left font-semibold text-gray-700 cursor-pointer hover:bg-gray-200 w-28">
-                      <div className="flex items-center gap-1">Status <SortIcon field="status" /></div>
-                    </th>
-                    <th onClick={() => handleSort('location')} className="px-2 py-1.5 border-r border-gray-200 text-left font-semibold text-gray-700 cursor-pointer hover:bg-gray-200 min-w-[120px]">
-                      <div className="flex items-center gap-1">Location <SortIcon field="location" /></div>
-                    </th>
-                    <th onClick={() => handleSort('assignee')} className="px-2 py-1.5 border-r border-gray-200 text-left font-semibold text-gray-700 cursor-pointer hover:bg-gray-200 min-w-[120px]">
-                      <div className="flex items-center gap-1">Assignment <SortIcon field="assignee" /></div>
-                    </th>
-                    <th onClick={() => handleSort('cost')} className="px-2 py-1.5 text-right font-semibold text-gray-700 cursor-pointer hover:bg-gray-200 w-24">
-                      <div className="flex items-center justify-end gap-1">Cost <SortIcon field="cost" /></div>
-                    </th>
+                    {columns.map(({ id, label, width }) => (
+                      <th key={id} scope="col" aria-label={label} aria-sort={sortField === id ? (sortDirection === 'asc' ? 'ascending' : 'descending') : undefined}
+                        className="relative select-none text-left font-semibold text-gray-700">
+                        <button type="button" onClick={() => handleSort(id)} className="flex w-full items-center gap-1 py-1.5 pl-2 pr-3 hover:bg-gray-200">
+                          <span className="truncate">{label}</span><SortIcon field={id} />
+                        </button>
+                        <ResizeHandle label={label} width={layout.widths[id] ?? width} resize={value => settings.resize(id, value)} />
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
                   {isLoading || isError ? (
                     <tr>
-                      <td colSpan={11} className="px-4 py-8 text-center text-gray-500">
+                      <td colSpan={columns.length + 2} className="px-4 py-8 text-center text-gray-500">
                         {isLoading ? 'Loading assets…' : 'Assets could not be loaded.'}
                       </td>
                     </tr>
                   ) : totalAssets === 0 ? (
                     <tr>
-                      <td colSpan={11} className="px-4 py-8 text-center text-gray-500">
+                      <td colSpan={columns.length + 2} className="px-4 py-8 text-center text-gray-500">
                         <Package className="h-8 w-8 text-gray-300 mx-auto mb-2" />
                         <p className="font-medium">No assets found</p>
                         <p className="text-[10px]">{hasCustomFilters || retiredHidden ? 'Try adjusting filters' : 'Add your first asset'}</p>
@@ -370,29 +394,9 @@ export default function AssetsPage() {
                           />
                         </td>
                         <td className="px-1 py-1 border-r border-gray-200 text-center text-gray-400">{pageStart + index + 1}</td>
-                        <td className="px-2 py-1 border-r border-gray-200 font-semibold text-gray-900">{asset.equipmentId || <span className="font-normal text-gray-400">—</span>}</td>
-                        <td className="px-2 py-1 border-r border-gray-200">
-                          <div className="flex items-center gap-1.5">
-                            <div className="w-5 h-5 rounded bg-gray-100 flex items-center justify-center text-gray-500 flex-shrink-0">
-                              {getAssetTypeIcon(asset.type)}
-                            </div>
-                            <div className="min-w-0">
-                              <span className="font-medium text-gray-900 truncate block max-w-[170px]">{asset.name}</span>
-                              {asset.serialNumber ? <span className="text-[10px] text-gray-500">SN: {asset.serialNumber}</span> : null}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-2 py-1 border-r border-gray-200 text-gray-700 truncate">
-                          {[asset.make, asset.model, asset.year].filter(Boolean).join(' ') || <span className="text-gray-400">-</span>}
-                        </td>
-                        <td className="px-2 py-1 border-r border-gray-200 text-gray-600">{assetTypeLabel(asset.type, types)}</td>
-                        <td className="px-2 py-1 border-r border-gray-200 text-gray-600">{asset.category || <span className="text-gray-400">—</span>}</td>
-                        <td className="px-2 py-1 border-r border-gray-200">{getStatusBadge(asset.status, asset.statusDefinition)}</td>
-                        <td className="px-2 py-1 border-r border-gray-200 text-gray-600 truncate">{asset.currentProject?.title || asset.currentYard?.name || asset.currentLocation || <span className="text-gray-400">-</span>}</td>
-                        <td className="px-2 py-1 border-r border-gray-200 text-gray-600">
-                          {asset.currentAssignee ? `${asset.currentAssignee.firstName} ${asset.currentAssignee.lastName}` : <span className="text-gray-400">-</span>}
-                        </td>
-                        <td className="px-2 py-1 text-right text-gray-700">{asset.purchaseCost ? formatCurrency(asset.purchaseCost) : <span className="text-gray-400">-</span>}</td>
+                        {columns.map(({ id }) => <td key={id} className={`truncate border-r border-gray-200 px-2 py-1 text-gray-700 ${id === 'hours' || id === 'cost' ? 'text-right tabular-nums' : ''}`}>
+                          {cell(asset, id)}
+                        </td>)}
                       </tr>
                     ))
                   )}

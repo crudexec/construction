@@ -1,5 +1,7 @@
 import { auditedRoute } from '@/lib/platform/route-audit'
 import { NextRequest, NextResponse } from 'next/server'
+import { lockMaintenanceSchedule } from '@/lib/maintenance/template'
+import { IssueLinkError } from '@/lib/work-orders/issue-links'
 import { prisma } from '@/lib/prisma'
 import { validateUser } from '@/lib/auth'
 
@@ -22,23 +24,6 @@ import { validateUser } from '@/lib/auth'
 
     const { id } = await params
 
-    // Verify schedule exists and belongs to user's company
-    const schedule = await prisma.maintenanceSchedule.findFirst({
-      where: {
-        id,
-        asset: {
-          companyId: user.companyId
-        }
-      },
-      include: {
-        asset: true
-      }
-    })
-
-    if (!schedule) {
-      return NextResponse.json({ error: 'Maintenance schedule not found' }, { status: 404 })
-    }
-
     const body = await request.json()
     const { performedDate, cost, description, notes, performedById } = body
 
@@ -60,77 +45,33 @@ import { validateUser } from '@/lib/auth'
       }
     }
 
-    // Create maintenance record
-    const record = await prisma.maintenanceRecord.create({
-      data: {
-        assetId: schedule.assetId,
-        scheduleId: id,
-        title: schedule.title,
-        performedDate: performedDate ? new Date(performedDate) : new Date(),
-        cost: cost || null,
-        description: description || null,
-        notes: notes || null,
-        performedById: actualPerformerId
-      },
-      include: {
-        performedBy: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true
-          }
-        },
-        schedule: {
-          select: {
-            id: true,
-            title: true
-          }
-        }
+    const completedAt = performedDate ? new Date(performedDate) : new Date()
+    if (!Number.isFinite(completedAt.getTime())) return NextResponse.json({ error: 'Enter a valid completion date.' }, { status: 400 })
+    const result = await prisma.$transaction(async tx => {
+      const schedule = await lockMaintenanceSchedule(tx, id, user.companyId)
+      if (!schedule.isActive || (body.cycle !== undefined && schedule.cycle !== body.cycle)) {
+        throw new IssueLinkError('This occurrence is already complete.', 409)
       }
-    })
-
-    // Update schedule's last completed date and calculate next due date
-    let nextDueDate = schedule.nextDueDate
-    if (schedule.type === 'RECURRING' && schedule.intervalDays) {
-      // Calculate next due date based on the interval
-      const lastPerformed = performedDate ? new Date(performedDate) : new Date()
-      nextDueDate = new Date(lastPerformed)
-      nextDueDate.setDate(nextDueDate.getDate() + schedule.intervalDays)
-    }
-
-    // For one-time schedules, mark as inactive
-    const updateData: any = {
-      lastCompletedDate: performedDate ? new Date(performedDate) : new Date()
-    }
-
-    if (schedule.type === 'ONE_TIME') {
-      updateData.isActive = false
-    } else {
-      updateData.nextDueDate = nextDueDate
-    }
-
-    await prisma.maintenanceSchedule.update({
-      where: { id },
-      data: updateData
-    })
-
-    // If asset was under maintenance, update status
-    if (schedule.asset.status === 'UNDER_MAINTENANCE') {
-      await prisma.asset.update({
-        where: { id: schedule.assetId },
-        data: {
-          status: schedule.asset.currentAssigneeId ? 'IN_USE' : 'AVAILABLE'
-        }
+      const record = await tx.maintenanceRecord.create({
+        data: { assetId: schedule.assetId, scheduleId: id, title: schedule.title, performedDate: completedAt,
+          cost: cost ?? null, description: description || null, notes: notes || null, performedById: actualPerformerId },
+        include: { performedBy: { select: { id: true, firstName: true, lastName: true } }, schedule: { select: { id: true, title: true } } }
       })
-    }
-
-    return NextResponse.json({
-      message: 'Maintenance completed successfully',
-      record,
-      nextDueDate: schedule.type === 'RECURRING' ? nextDueDate : null
+      const recurring = schedule.type === 'RECURRING'
+      const nextDueDate = new Date(completedAt)
+      if (recurring && schedule.intervalDays) nextDueDate.setUTCDate(nextDueDate.getUTCDate() + schedule.intervalDays)
+      await tx.maintenanceSchedule.update({ where: { id }, data: {
+        lastCompletedDate: completedAt, cycle: { increment: 1 }, ...(recurring ? { nextDueDate } : { isActive: false })
+      } })
+      const asset = await tx.asset.findUniqueOrThrow({ where: { id: schedule.assetId }, select: { currentAssigneeId: true } })
+      await tx.asset.updateMany({ where: { id: schedule.assetId, status: 'UNDER_MAINTENANCE' },
+        data: { status: asset.currentAssigneeId ? 'IN_USE' : 'AVAILABLE' } })
+      return { message: 'Maintenance completed successfully', record, nextDueDate: recurring ? nextDueDate : null }
     })
+    return NextResponse.json(result)
 
   } catch (error) {
+    if (error instanceof IssueLinkError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error('Error completing maintenance:', error)
     return NextResponse.json(
       { error: 'Failed to complete maintenance' },

@@ -2,116 +2,62 @@ import { auditedRoute } from '@/lib/platform/route-audit'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { validateUser } from '@/lib/auth'
+import { appendIssueLinks, IssueLinkError, lockWorkOrder, moveIssue } from '@/lib/work-orders/issue-links'
 
- async function POSTHandler(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+type Context = { params: Promise<{ id: string }> }
+
+async function changeLinks(request: NextRequest, { params }: Context) {
   try {
-    const authHeader = request.headers.get('authorization')
-    const token = authHeader?.replace('Bearer ', '') || request.cookies.get('auth-token')?.value
-
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const user = await validateUser(token)
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
+    const token = request.headers.get('authorization')?.replace('Bearer ', '') || request.cookies.get('auth-token')?.value
+    const user = token && await validateUser(token)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     const { id } = await params
-
-    const workOrder = await prisma.workOrder.findFirst({
-      where: { id, companyId: user.companyId }
+    const body = request.method === 'DELETE' ? {} : await request.json()
+    await prisma.$transaction(async tx => {
+      const order = await lockWorkOrder(tx, id, user.companyId)
+      if (request.method === 'DELETE') {
+        const issueId = request.nextUrl.searchParams.get('issueId')
+        if (!issueId) throw new IssueLinkError('Choose an issue to remove.', 400)
+        const result = await tx.workOrderIssue.deleteMany({ where: { workOrderId: id, issueId } })
+        if (result.count) await tx.workOrder.update({ where: { id }, data: { updatedAt: new Date() } })
+        return
+      }
+      if (request.method === 'PATCH') {
+        const { issueId, neighborId, direction } = body
+        if (typeof issueId !== 'string' || typeof neighborId !== 'string' || !['up', 'down'].includes(direction)) {
+          throw new IssueLinkError('Choose an issue and a direction.', 400)
+        }
+        await moveIssue(tx, id, issueId, neighborId, direction)
+        return
+      }
+      const ids = body.issueIds ?? [body.issueId]
+      if (!Array.isArray(ids) || !ids.length || ids.some(value => typeof value !== 'string' || !value) || new Set(ids).size !== ids.length) {
+        throw new IssueLinkError('Choose one or more issues.', 400)
+      }
+      if (!order.assetId) throw new IssueLinkError('This work order has no assigned asset.', 409)
+      const matches = await tx.assetIssue.findMany({
+        where: { assetId: order.assetId, id: { in: ids }, asset: { companyId: user.companyId } },
+        select: { id: true, workOrders: { where: { workOrderId: id }, select: { id: true } } }
+      })
+      if (matches.length !== ids.length) throw new IssueLinkError('Choose issues from this work order’s asset.', 400)
+      if (body.addMissing === true && !['SCHEDULED', 'IN_PROGRESS'].includes(order.status)) {
+        throw new IssueLinkError('This order is no longer active. Choose another work order.', 409)
+      }
+      if (body.addMissing !== true && matches.some(issue => issue.workOrders.length)) throw new IssueLinkError('An issue is already on this order. Review your selection.', 409)
+      const linked = new Set(matches.filter(issue => issue.workOrders.length).map(issue => issue.id))
+      const missing = ids.filter(id => !linked.has(id))
+      if (!missing.length) return
+      await tx.assetIssue.updateMany({ where: { id: { in: missing }, status: 'OPEN' }, data: { status: 'IN_PROGRESS' } })
+      await appendIssueLinks(tx, id, missing)
     })
-
-    if (!workOrder) {
-      return NextResponse.json({ error: 'Work order not found' }, { status: 404 })
-    }
-
-    const body = await request.json()
-    const { issueId } = body
-
-    if (!issueId) {
-      return NextResponse.json({ error: 'issueId is required' }, { status: 400 })
-    }
-
-    const issue = await prisma.assetIssue.findFirst({
-      where: { id: issueId, asset: { companyId: user.companyId } }
-    })
-
-    if (!issue) {
-      return NextResponse.json({ error: 'Issue not found' }, { status: 404 })
-    }
-
-    const existingLink = await prisma.workOrderIssue.findUnique({
-      where: { workOrderId_issueId: { workOrderId: id, issueId } }
-    })
-
-    if (existingLink) {
-      return NextResponse.json({ error: 'Issue is already on this work order' }, { status: 409 })
-    }
-
-    await prisma.workOrderIssue.create({
-      data: { workOrderId: id, issueId }
-    })
-
-    if (issue.status === 'OPEN') {
-      await prisma.assetIssue.update({ where: { id: issueId }, data: { status: 'IN_PROGRESS' } })
-    }
-
-    return NextResponse.json({ success: true }, { status: 201 })
+    return NextResponse.json({ success: true }, { status: request.method === 'POST' ? 201 : 200 })
   } catch (error) {
-    console.error('Error linking issue to work order:', error)
-    return NextResponse.json({ error: 'Failed to link issue' }, { status: 500 })
+    if (error instanceof IssueLinkError) return NextResponse.json({ error: error.message }, { status: error.status })
+    console.error('Work order issue change failed', error)
+    return NextResponse.json({ error: 'Could not update work order issues.' }, { status: 500 })
   }
 }
 
- async function DELETEHandler(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const authHeader = request.headers.get('authorization')
-    const token = authHeader?.replace('Bearer ', '') || request.cookies.get('auth-token')?.value
-
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const user = await validateUser(token)
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    }
-
-    const { id } = await params
-    const { searchParams } = new URL(request.url)
-    const issueId = searchParams.get('issueId')
-
-    if (!issueId) {
-      return NextResponse.json({ error: 'issueId query param is required' }, { status: 400 })
-    }
-
-    const workOrder = await prisma.workOrder.findFirst({
-      where: { id, companyId: user.companyId }
-    })
-
-    if (!workOrder) {
-      return NextResponse.json({ error: 'Work order not found' }, { status: 404 })
-    }
-
-    await prisma.workOrderIssue.deleteMany({
-      where: { workOrderId: id, issueId }
-    })
-
-    return NextResponse.json({ success: true })
-  } catch (error) {
-    console.error('Error unlinking issue from work order:', error)
-    return NextResponse.json({ error: 'Failed to unlink issue' }, { status: 500 })
-  }
-}
-
-
-export const POST = auditedRoute('/api/work-orders/[id]/issues', 'POST', POSTHandler)
-export const DELETE = auditedRoute('/api/work-orders/[id]/issues', 'DELETE', DELETEHandler)
+export const POST = auditedRoute('/api/work-orders/[id]/issues', 'POST', changeLinks)
+export const PATCH = auditedRoute('/api/work-orders/[id]/issues', 'PATCH', changeLinks)
+export const DELETE = auditedRoute('/api/work-orders/[id]/issues', 'DELETE', changeLinks)

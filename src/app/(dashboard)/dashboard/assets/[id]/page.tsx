@@ -7,7 +7,7 @@ import { ErrorMessage } from '@/components/feedback/shared'
 import { fetchAssetJson } from '@/lib/assets/client'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import {
   ArrowLeft,
   Edit,
@@ -31,6 +31,7 @@ import {
   QrCode
 } from 'lucide-react'
 import Link from 'next/link'
+import { useRequestTable } from '@/components/assets/use-request-table'
 import { useCurrency } from '@/hooks/useCurrency'
 import { DatePicker } from '@/components/ui/date-picker'
 import { useAuthStore } from '@/store/auth'
@@ -42,6 +43,7 @@ import { AssetAssignmentsTab } from '@/components/assets/asset-assignments-tab'
 import { AssetPersonAssignmentsTab } from '@/components/assets/asset-person-assignments-tab'
 import { AssetMaintenanceTab } from '@/components/assets/asset-maintenance-tab'
 import { AssetAttachmentsTab } from '@/components/assets/asset-attachments-tab'
+import { WorkOrderTable } from '@/components/work-orders/work-order-table'
 import { AssetIssuesTab } from '@/components/assets/asset-issues-tab'
 import { AssetHistoryTab } from '@/components/assets/asset-history-tab'
 import { AssetFieldLayoutControl, useAssetFieldLayout } from '@/components/assets/asset-field-layout'
@@ -74,16 +76,6 @@ interface CustomFieldValue {
     fieldType: 'TEXT' | 'NUMBER' | 'DATE' | 'BOOLEAN' | 'SELECT'
     selectOptions: string[]
   }
-}
-
-interface Attachment {
-  id: string
-  category: 'PHOTO' | 'DOCUMENT'
-  fileName: string
-  fileSize: number
-  mimeType: string
-  url: string
-  createdAt: string
 }
 
 interface Asset {
@@ -127,7 +119,6 @@ interface Asset {
   isShareable?: boolean
   currentAssignee?: { id: string; firstName: string; lastName: string; email: string }
   purchasedFromVendor?: { id: string; name: string; companyName: string } | null
-  attachments: Attachment[]
   customFieldValues: CustomFieldValue[]
   requests: AssetRequest[]
   pendingRequestCount: number
@@ -233,20 +224,25 @@ export default function AssetDetailPage() {
   const { showConfirm } = useModal()
   const assetId = params.id as string
   const { format: formatCurrency } = useCurrency()
-  const [activeTab, setActiveTab] = useState('overview')
+  const searchParams = useSearchParams()
+  const activeTab = searchParams.get('tab') || 'overview'
   const [requestPage, setRequestPage] = useState(1)
+  const requestTable = useRequestTable(() => setRequestPage(1))
   const requestsQuery = useQuery<{ items: AssetRequest[]; total: number; page: number; totalPages: number; pendingCount: number }>({
-    queryKey: ['asset-requests', currentUser?.id, assetId, requestPage],
-    queryFn: ({ signal }) => fetchAssetJson(`/api/asset-requests?assetId=${encodeURIComponent(assetId)}&page=${requestPage}`, signal),
+    queryKey: ['asset-requests', currentUser?.id, assetId, requestPage, requestTable.params],
+    queryFn: ({ signal }) => fetchAssetJson(`/api/asset-requests?assetId=${encodeURIComponent(assetId)}&page=${requestPage}&${requestTable.params}`, signal),
     enabled: !!currentUser?.id && activeTab === 'requests', retry: false,
   })
   const [openMeterForm, setOpenMeterForm] = useState(false)
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const tab = new URLSearchParams(window.location.search).get('tab')
-    if (tab) setActiveTab(tab)
-  }, [])
+  function setActiveTab(tab: string) {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('issueId')
+    if (tab === 'overview') url.searchParams.delete('tab')
+    else url.searchParams.set('tab', tab)
+    window.history.replaceState(null, '', url)
+  }
+
   const [isEditing, setIsEditing] = useState(false)
   const [editForm, setEditForm] = useState(emptyEditForm)
   const [customFieldEdits, setCustomFieldEdits] = useState<Record<string, string>>({})
@@ -593,6 +589,7 @@ export default function AssetDetailPage() {
     { id: 'requests', label: `Requests (${requestCount})` },
     { id: 'maintenance', label: 'Maintenance & Service' },
     { id: 'issues', label: asset._count?.issues ? `Issues (${asset._count.issues})` : 'Issues' },
+    { id: 'work-orders', label: 'Work Orders' },
     { id: 'attachments', label: 'Photos & Documents' }
   ]
   const profileFormProps = {
@@ -829,8 +826,9 @@ export default function AssetDetailPage() {
       {activeTab === 'assignments' && <AssetAssignmentsTab assetId={assetId} />}
       {activeTab === 'people' && <AssetPersonAssignmentsTab assetId={assetId} />}
       {activeTab === 'maintenance' && <AssetMaintenanceTab assetId={assetId} />}
-      {activeTab === 'issues' && <AssetIssuesTab assetId={assetId} />}
-      {activeTab === 'attachments' && <AssetAttachmentsTab assetId={assetId} attachments={asset.attachments} />}
+      {activeTab === 'issues' && <AssetIssuesTab assetId={assetId} initialIssueId={searchParams.get('issueId')} />}
+      {activeTab === 'work-orders' && <WorkOrderTable key={assetId} forAssetId={assetId} />}
+      {activeTab === 'attachments' && <AssetAttachmentsTab assetId={assetId} />}
 
       {activeTab === 'requests' && (
         <section aria-label="Asset requests" className="min-w-0 rounded-lg border border-gray-200 bg-white p-4 sm:p-6">
@@ -838,11 +836,12 @@ export default function AssetDetailPage() {
             <div><h2 className="text-sm font-semibold text-gray-900">Asset Requests</h2><p className="mt-1 text-xs text-gray-600">{requestCount} requests · {pendingRequestCount} pending approval</p></div>
             {asset.status === 'AVAILABLE' && <button onClick={() => setIsRequestModalOpen(true)} className={assetPrimary}><Plus aria-hidden="true" className="h-3.5 w-3.5" />New Request</button>}
           </div>
+          {requestTable.search}
           <ErrorMessage error={requestsQuery.error} retry={() => { void requestsQuery.refetch() }} />
           <ErrorMessage error={approveMutation.error || rejectMutation.error || returnMutation.error} />
           <div className="overflow-hidden rounded border border-gray-300"><div role="region" aria-label="Requests for this asset" tabIndex={0} className="overflow-x-auto focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500">
             <table className="w-full min-w-[760px] border-collapse text-xs">
-              <thead><tr className="border-b border-gray-300 bg-gray-100">{['Requester', 'Purpose', 'Project', 'Status', 'Date', 'Actions'].map(label => <th scope="col" key={label} className="border-r border-gray-200 px-2 py-1.5 text-left font-semibold text-gray-700 last:border-r-0">{label}</th>)}</tr></thead>
+              <thead><tr className="border-b border-gray-300 bg-gray-100">{['Requester', 'Purpose', 'Project', 'Status', 'Date', 'Actions'].map(label => <th scope="col" key={label} className="border-r border-gray-200 px-2 py-1.5 text-left font-semibold text-gray-700 last:border-r-0">{requestTable.heading(label)}</th>)}</tr></thead>
               <tbody>{requestsQuery.isPending || requestsQuery.isError ? <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-600">{requestsQuery.isPending ? 'Loading requests…' : 'Requests could not be loaded.'}</td></tr> : displayedRequests.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-600"><p className="font-medium">No requests yet</p><p className="mt-1">{asset.status === 'AVAILABLE' ? 'Select New Request to request this asset.' : 'This asset must be available before it can be requested.'}</p></td></tr> : displayedRequests.map((request, index) => <tr key={request.id} className={`border-b border-gray-200 hover:bg-blue-50 ${index % 2 ? 'bg-gray-50' : 'bg-white'}`}>
                 <td className="border-r border-gray-200 px-2 py-1"><p className="font-medium text-gray-900">{request.requester.firstName} {request.requester.lastName}</p><p className="text-[10px] text-gray-600">{request.requester.email}</p></td>
                 <td className="max-w-64 border-r border-gray-200 px-2 py-1 text-gray-900">{request.purpose}</td>

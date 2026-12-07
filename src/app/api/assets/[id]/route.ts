@@ -74,7 +74,7 @@ import { applyAssetContext, AssetContextError } from '@/lib/assets/context'
               select: {
                 id: true,
                 firstName: true,
-                lastName: true
+                lastName: true, email: true
               }
             },
             approvedBy: {

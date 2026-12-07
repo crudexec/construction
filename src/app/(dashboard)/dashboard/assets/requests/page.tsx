@@ -6,6 +6,7 @@ import { useAssetTypes } from '@/components/assets/asset-type-select'
 import { assetTypeLabel } from '@/lib/assets/type-options'
 import { api, ErrorMessage } from '@/components/feedback/shared'
 
+import { useRequestTable } from '@/components/assets/use-request-table'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -53,8 +54,8 @@ interface AssetRequest {
 }
 
 type RequestPage = { items: AssetRequest[]; total: number; page: number; pageSize: number; totalPages: number; pendingCount: number }
-async function fetchRequests(status: string, page: number, signal: AbortSignal): Promise<RequestPage> {
-  const response = await fetch(`/api/asset-requests?${new URLSearchParams({ status, page: String(page) })}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) })
+async function fetchRequests(status: string, page: number, params: string, signal: AbortSignal): Promise<RequestPage> {
+  const response = await fetch(`/api/asset-requests?${new URLSearchParams({ status, page: String(page) })}&${params}`, { signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]) })
   const result = await response.json()
   if (!response.ok) throw new Error(result.error || 'Could not load asset requests')
   return result
@@ -86,9 +87,10 @@ export default function AssetRequestsPage() {
 
   const userId = useAuthStore(state => state.user?.id), types = useAssetTypes()
   const [page, setPage] = useState(1)
+  const table = useRequestTable(() => setPage(1))
   const { data, isPending: isLoading, error, refetch } = useQuery({
-    queryKey: ['asset-requests', userId, filterStatus, page],
-    queryFn: ({ signal }) => fetchRequests(filterStatus, page, signal), enabled: !!userId, retry: false,
+    queryKey: ['asset-requests', userId, filterStatus, page, table.params],
+    queryFn: ({ signal }) => fetchRequests(filterStatus, page, table.params, signal), enabled: !!userId, retry: false,
   })
   const requests = data?.items || []
   const action = useMutation({
@@ -128,6 +130,7 @@ export default function AssetRequestsPage() {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+              {table.search}
               <select
                 value={filterStatus}
                 aria-label="Filter requests by status"
@@ -166,7 +169,7 @@ export default function AssetRequestsPage() {
                       ['#', 'w-8'], ['Equipment ID', 'w-28'], ['Asset', 'w-36'],
                       ['Requester', 'w-40'], ['Purpose', 'w-40'], ['Project', 'w-28'],
                       ['Status', 'w-24'], ['Date', 'w-24'], ['Actions', 'w-36'],
-                    ].map(([label, width]) => <th key={label} scope="col" className={`${width} px-2 py-1.5 border-r border-gray-200 last:border-r-0 text-left font-semibold text-gray-700`}>{label}</th>)}
+                    ].map(([label, width]) => <th key={label} scope="col" className={`${width} px-2 py-1.5 border-r border-gray-200 last:border-r-0 text-left font-semibold text-gray-700`}>{table.heading(label)}</th>)}
                   </tr>
                 </thead>
                 <tbody>

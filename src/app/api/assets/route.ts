@@ -1,6 +1,7 @@
 import { validateAssetType } from '@/lib/assets/types'
 import { PlatformError } from '@/lib/platform/server'
 import { auditedRoute } from '@/lib/platform/route-audit'
+import { bulkEditAssets } from '@/lib/assets/bulk-edit'
 import { NextRequest, NextResponse } from 'next/server'
 import { createProfileData, AssetProfileError } from '@/lib/assets/create-profile'
 import { prisma } from '@/lib/prisma'
@@ -36,6 +37,14 @@ function getRequestToken(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url)
+    if (searchParams.get('view') === 'options') {
+      const options = await prisma.asset.findMany({
+        where: { companyId: user.companyId },
+        select: { id: true, name: true, equipmentId: true },
+        orderBy: [{ name: 'asc' }, { equipmentId: 'asc' }, { id: 'asc' }]
+      })
+      return NextResponse.json(options)
+    }
     // Existing request pickers still consume the unpaginated array contract.
     if (searchParams.has('page') || searchParams.has('pageSize')) {
       const params = parseAssetListParams(searchParams)
@@ -255,3 +264,23 @@ function getRequestToken(request: NextRequest) {
 
 export const GET = auditedRoute('/api/assets', 'GET', GETHandler)
 export const POST = auditedRoute('/api/assets', 'POST', POSTHandler)
+async function PATCHHandler(request: NextRequest) {
+  try {
+    const token = getRequestToken(request)
+    const user = token && await validateUser(token)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const body: unknown = await request.json()
+    const result = await prisma.$transaction(tx => bulkEditAssets(tx, user, body))
+    return NextResponse.json(result)
+  } catch (error) {
+    if (error instanceof PlatformError) return NextResponse.json({ error: error.message }, { status: error.status })
+    if (error instanceof SyntaxError) return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 })
+    if (error instanceof AssetContextError || error instanceof AssetIdentityValidationError) {
+      return NextResponse.json({ error: error.message }, { status: error instanceof AssetContextError ? error.status : 400 })
+    }
+    console.error('Error bulk editing assets:', error)
+    return NextResponse.json({ error: 'Could not update selected assets.' }, { status: 500 })
+  }
+}
+
+export const PATCH = auditedRoute('/api/assets', 'PATCH', PATCHHandler)

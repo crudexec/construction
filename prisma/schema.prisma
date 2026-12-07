@@ -2696,7 +2696,13 @@ model AssetIssue {
   comments     AssetIssueComment[]
   workOrders   WorkOrderIssue[]
   attachments  AssetIssueAttachment[]
+  parts        AssetIssuePart[]
 
+  maintenanceTaskId String?
+  maintenanceCycle  Int?
+  maintenanceTask   MaintenanceTask? @relation(fields: [maintenanceTaskId], references: [id], onDelete: SetNull)
+
+  @@unique([maintenanceTaskId, maintenanceCycle])
   @@index([assetId])
   @@index([status])
   @@index([urgency])
@@ -2742,12 +2748,14 @@ model WorkOrder {
   companyId   String
   title       String
   description String?
+  descriptionFormat Json?
   status      WorkOrderStatus @default(SCHEDULED)
   assetId     String?
   sourceData  Json?
   sourceCreatedByName String?
 
   scheduledDate     DateTime?
+  scheduledEndDate  DateTime? @db.Date
   estimatedDuration Float? // hours
   actualDuration    Float? // hours
   estimatedCost     Float?
@@ -2776,6 +2784,7 @@ model WorkOrder {
 }
 
 model WorkOrderIssue {
+  position    Int      @default(0)
   id          String   @id @default(cuid())
   workOrderId String
   issueId     String
@@ -2874,6 +2883,8 @@ model MaintenanceSchedule {
 
   asset      Asset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
   assignedTo User?               @relation("MaintenanceAssignee", fields: [assignedToId], references: [id])
+  cycle      Int                 @default(1)
+  tasks      MaintenanceTask[]
   records    MaintenanceRecord[]
 
   @@index([assetId])
@@ -4298,4 +4309,29 @@ model AiRun {
   @@index([companyId, createdAt])
   @@index([userId, createdAt])
   @@index([conversationId, createdAt])
+}
+
+model AssetIssuePart {
+  id        String   @id @default(cuid())
+  issueId   String
+  name      String
+  checked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  issue AssetIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([issueId])
+}
+
+model MaintenanceTask {
+  id          String @id @default(cuid())
+  scheduleId  String
+  position    Int
+  title       String
+  description String?
+
+  schedule MaintenanceSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  issues   AssetIssue[]
+
+  @@index([scheduleId, position])
 }
