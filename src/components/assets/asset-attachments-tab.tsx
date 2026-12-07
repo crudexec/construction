@@ -1,8 +1,9 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Camera, Upload, Trash2, FileText, Image as ImageIcon } from 'lucide-react'
+import Link from 'next/link'
 import toast from 'react-hot-toast'
 
 interface Attachment {
@@ -12,6 +13,7 @@ interface Attachment {
   fileSize: number
   mimeType: string
   url: string
+  source: { kind: 'issue' | 'order'; id: string; title: string } | null
   createdAt: string
 }
 
@@ -28,8 +30,27 @@ function formatFileSize(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function AssetAttachmentsTab({ assetId, attachments }: { assetId: string; attachments: Attachment[] }) {
+function FileSource({ assetId, source }: { assetId: string; source: Attachment['source'] }) {
+  if (!source) return <span className="text-xs text-gray-500">Asset upload</span>
+  const isIssue = source.kind === 'issue'
+  const href = isIssue ? `/dashboard/assets/${assetId}?tab=issues&issueId=${encodeURIComponent(source.id)}` : `/dashboard/assets/work-orders/${source.id}`
+  return <Link href={href} className="text-xs text-primary-700 hover:underline">
+    {isIssue ? 'Issue' : 'Work order'} · {source.title}
+  </Link>
+}
+
+export function AssetAttachmentsTab({ assetId }: { assetId: string }) {
   const queryClient = useQueryClient()
+  const { data: attachments = [], isPending, isError, refetch } = useQuery({
+    queryKey: ['asset-files', assetId],
+    queryFn: async (): Promise<Attachment[]> => {
+      const response = await fetch(`/api/assets/${assetId}/attachments`)
+      if (!response.ok) throw new Error('Could not load photos and documents.')
+      return response.json()
+    },
+    staleTime: 0,
+    refetchOnWindowFocus: 'always'
+  })
   const photoInputRef = useRef<HTMLInputElement>(null)
   const docInputRef = useRef<HTMLInputElement>(null)
   const [uploadingCategory, setUploadingCategory] = useState<'PHOTO' | 'DOCUMENT' | null>(null)
@@ -52,6 +73,7 @@ export function AssetAttachmentsTab({ assetId, attachments }: { assetId: string;
     onSuccess: () => {
       toast.success('Uploaded successfully')
       queryClient.invalidateQueries({ queryKey: ['asset', assetId] })
+      queryClient.invalidateQueries({ queryKey: ['asset-files', assetId] })
       setUploadingCategory(null)
     },
     onError: (error: Error) => {
@@ -73,6 +95,7 @@ export function AssetAttachmentsTab({ assetId, attachments }: { assetId: string;
     onSuccess: () => {
       toast.success('Deleted')
       queryClient.invalidateQueries({ queryKey: ['asset', assetId] })
+      queryClient.invalidateQueries({ queryKey: ['asset-files', assetId] })
     },
     onError: (error: Error) => toast.error(error.message)
   })
@@ -85,6 +108,9 @@ export function AssetAttachmentsTab({ assetId, attachments }: { assetId: string;
     }
     e.target.value = ''
   }
+
+  if (isPending) return <p role="status" className="p-4">Loading photos and documents…</p>
+  if (isError) return <p role="alert" className="p-4">Could not load photos and documents. <button className="underline" onClick={() => refetch()}>Retry</button></p>
 
   const photos = attachments.filter(a => a.category === 'PHOTO')
   const documents = attachments.filter(a => a.category === 'DOCUMENT')
@@ -115,16 +141,15 @@ export function AssetAttachmentsTab({ assetId, attachments }: { assetId: string;
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {photos.map((photo) => (
-              <div key={photo.id} className="relative group aspect-square">
-                <img src={photo.url} alt={photo.fileName} className="w-full h-full object-cover rounded-lg" />
-                <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 transition-all rounded-lg flex items-center justify-center">
-                  <button
-                    onClick={() => deleteMutation.mutate(photo.id)}
-                    disabled={deleteMutation.isPending}
-                    className="opacity-0 group-hover:opacity-100 bg-red-600 text-white p-2 rounded-full"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+              <div key={`${photo.source?.kind ?? 'asset'}-${photo.id}`} className="min-w-0">
+                <a href={photo.url} target="_blank" rel="noreferrer" aria-label={photo.fileName} className="block text-sm font-medium text-primary-700 hover:underline">
+                  <img src={photo.url} alt="" className="aspect-square w-full rounded-lg bg-gray-100 object-cover" />
+                  <span className="mt-1 block break-words">{photo.fileName}</span>
+                </a>
+                <div className="flex items-center justify-between gap-2">
+                  <FileSource assetId={assetId} source={photo.source} />
+                  {!photo.source && <button aria-label={`Delete ${photo.fileName}`} onClick={() => deleteMutation.mutate(photo.id)}
+                    disabled={deleteMutation.isPending} className="p-1 text-gray-500 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>}
                 </div>
               </div>
             ))}
@@ -154,19 +179,20 @@ export function AssetAttachmentsTab({ assetId, attachments }: { assetId: string;
           <table className="w-full text-sm">
             <tbody>
               {documents.map((doc) => (
-                <tr key={doc.id} className="border-b border-gray-100 hover:bg-gray-50">
+                <tr key={`${doc.source?.kind ?? 'asset'}-${doc.id}`} className="border-b border-gray-100 hover:bg-gray-50">
                   <td className="px-6 py-3">
                     <a href={doc.url} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-primary-600 hover:text-primary-800">
                       <FileText className="h-4 w-4 flex-shrink-0" />
                       {doc.fileName}
                     </a>
+                    <FileSource assetId={assetId} source={doc.source} />
                   </td>
                   <td className="px-6 py-3 text-gray-500 text-right w-24">{formatFileSize(doc.fileSize)}</td>
                   <td className="px-6 py-3 text-gray-500 text-right w-28">{new Date(doc.createdAt).toLocaleDateString()}</td>
                   <td className="px-6 py-3 text-right w-16">
-                    <button onClick={() => deleteMutation.mutate(doc.id)} disabled={deleteMutation.isPending} className="p-1 text-gray-400 hover:text-red-600">
+                    {!doc.source && <button aria-label={`Delete ${doc.fileName}`} onClick={() => deleteMutation.mutate(doc.id)} disabled={deleteMutation.isPending} className="p-1 text-gray-400 hover:text-red-600">
                       <Trash2 className="h-4 w-4" />
-                    </button>
+                    </button>}
                   </td>
                 </tr>
               ))}

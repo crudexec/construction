@@ -21,6 +21,8 @@ export async function GET(request: NextRequest) {
     const urgency = searchParams.get('urgency')
 
     const whereClause: any = { asset: { companyId: user.companyId } }
+    const assetId = searchParams.get('assetId')
+    if (assetId) whereClause.assetId = assetId
     if (status) whereClause.status = status
     if (urgency) whereClause.urgency = urgency
 
@@ -28,6 +30,7 @@ export async function GET(request: NextRequest) {
       where: whereClause,
       include: {
         asset: { select: { id: true, name: true, type: true, equipmentId: true } },
+        meterReading: { select: { readingType: true, value: true } },
         reportedBy: { select: { id: true, firstName: true, lastName: true } },
         _count: { select: { comments: true } }
       },

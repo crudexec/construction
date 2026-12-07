@@ -190,3 +190,161 @@ test('records arrival, moves to a new yard, and displays the original person and
   await expect(page.getByRole('cell', { name: 'River Road Job', exact: true })).toBeVisible()
   await expect(page.getByRole('cell', { name: 'Service Yard', exact: true })).toBeVisible()
 })
+
+test('bulk edits three selected assets across pages while preserving other assets and fields', async ({ page }) => {
+  const { companyId, yardId } = fixture
+  await prisma.assetYard.update({ where: { id: yardId }, data: { name: 'Yard B' } })
+  await prisma.asset.createMany({ data: Array.from({ length: 26 }, (_, i) => ({
+    companyId, name: 'Fleet truck', equipmentId: 'TRK-' + String(i + 1).padStart(2, '0'),
+    type: 'VEHICLE' as const, status: 'IN_USE' as const, category: 'Heavy truck', currentLocation: 'Old depot',
+  })) })
+  await login(page, fixture.email, password)
+  await page.goto('/dashboard/assets')
+  await page.getByLabel('Search assets').fill('TRK-')
+  const selected = ['TRK-01', 'TRK-02', 'TRK-26']
+  for (const id of selected.slice(0, 2)) await page.getByRole('checkbox', { name: 'Select ' + id, exact: true }).check()
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Select TRK-26' }).check()
+  await page.getByRole('button', { name: 'Bulk edit', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: 'Bulk edit assets' })
+  const save = dialog.getByRole('button', { name: 'Update 3 assets' })
+  await expect(save).toBeDisabled()
+  await dialog.getByLabel('Change status').check()
+  await dialog.getByLabel('New status').selectOption('AVAILABLE')
+  await dialog.getByLabel('Change location').check()
+  await expect(save).toBeDisabled()
+  await dialog.getByLabel('Location (job or yard)').selectOption({ label: 'Yard B' })
+  await save.click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.locator('tbody tr').filter({ hasText: 'TRK-26' })).toContainText('Yard B')
+  await page.reload()
+  await page.getByLabel('Search assets').fill('TRK-01')
+  const row = page.locator('tbody tr').filter({ hasText: 'TRK-01' })
+  await expect(row).toContainText('Yard B')
+  await expect(row).toContainText('Available')
+  const trucks = await prisma.asset.findMany({ where: { companyId, name: 'Fleet truck' } })
+  for (const truck of trucks) {
+    const changed = selected.includes(truck.equipmentId!)
+    expect(truck).toMatchObject({ type: 'VEHICLE', category: 'Heavy truck', status: changed ? 'AVAILABLE' : 'IN_USE',
+      currentYardId: changed ? yardId : null, currentLocation: changed ? 'Yard B' : 'Old depot' })
+  }
+
+  await row.getByRole('checkbox').check()
+  const open = page.getByRole('button', { name: 'Bulk edit', exact: true })
+  await open.click()
+  await dialog.getByLabel('Change type').check()
+  await dialog.getByLabel('Asset type').selectOption('EQUIPMENT')
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await expect(row).toContainText('Vehicle')
+  await open.click()
+  await dialog.getByLabel('Change type').check()
+  await dialog.getByLabel('Asset type').selectOption('EQUIPMENT')
+  await dialog.getByLabel('Change category').check()
+  await dialog.getByLabel('Category', { exact: true }).fill('Support equipment')
+  await dialog.getByRole('button', { name: 'Update 1 asset' }).click()
+  await expect(row).toContainText('Support equipment')
+  await expect(row).toContainText('Equipment')
+  await expect(row).toContainText('Yard B')
+})
+
+test('bulk edit validates the whole selection, updates type and category, and preserves location history on retry', async ({ request }) => {
+  const { assetId, companyId, yardId, otherYardId, projectId } = fixture
+  const headers = await auth(request)
+  const second = await prisma.asset.create({ data: { companyId, name: 'Spare truck', type: 'VEHICLE' } })
+  const foreign = await prisma.asset.create({ data: { companyId: companyIds[1], name: 'Private truck', type: 'VEHICLE' } })
+  const custom = await prisma.assetStatusDefinition.create({ data: { companyId, name: 'Shop queue', baseStatus: 'UNDER_MAINTENANCE' } })
+  const ids = [assetId, second.id]
+  const patch = (changes: Record<string, unknown>, assetIds = ids) => request.patch('/api/assets', { headers, data: { assetIds, changes } })
+  expect((await patch({ type: 'TOOL' }, [assetId, foreign.id])).status()).toBe(404)
+  expect((await patch({ type: 'TOOL', currentYardId: otherYardId })).status()).toBe(404)
+  expect((await patch({ currentYardId: yardId, currentProjectId: projectId })).status()).toBe(400)
+  expect((await patch({ name: 'Renamed' })).status()).toBe(400)
+  expect((await patch({})).status()).toBe(400)
+  expect((await prisma.asset.findUniqueOrThrow({ where: { id: assetId } })).type).toBe('EQUIPMENT')
+  const changes = { type: 'TOOL', category: ' Fleet tools ', statusDefinitionId: custom.id, currentYardId: yardId }
+  for (let i = 0; i < 2; i++) {
+    const response = await patch(changes, [second.id, assetId, assetId])
+    expect(response.ok()).toBeTruthy()
+    expect(await response.json()).toEqual({ count: 2 })
+  }
+  expect(await prisma.assetJobAssignment.count({ where: { assetId: { in: ids }, yardId, removedAt: null } })).toBe(2)
+  for (const asset of await prisma.asset.findMany({ where: { id: { in: ids } } })) {
+    expect(asset).toMatchObject({ type: 'TOOL', category: 'Fleet tools', statusDefinitionId: custom.id, status: 'UNDER_MAINTENANCE' })
+  }
+  expect((await patch({ category: null, status: 'AVAILABLE', currentProjectId: null, currentYardId: null })).ok()).toBeTruthy()
+  expect(await prisma.asset.count({ where: { id: { in: ids }, status: 'AVAILABLE', statusDefinitionId: null, category: null, currentLocation: null } })).toBe(2)
+  expect(await prisma.assetJobAssignment.count({ where: { assetId: { in: ids }, removedAt: null } })).toBe(0)
+})
+
+test('customizes the asset table for fleet review and finds a vehicle by its plate', async ({ page }) => {
+  const { companyId, assetId } = fixture
+  const machine = await prisma.asset.create({ data: {
+    companyId, type: 'EQUIPMENT', name: 'Wheel loader', equipmentId: 'ZZ-99', purchaseCost: 72500,
+  } })
+  await prisma.asset.createMany({ data: Array.from({ length: 25 }, (_, i) => ({
+    companyId, type: 'EQUIPMENT' as const, name: 'Equipment ' + i, equipmentId: 'EQ-' + i,
+  })) })
+  const truck = await prisma.asset.create({ data: {
+    companyId, type: 'VEHICLE', name: 'Pickup truck', licensePlate: 'TX-407 K',
+  } })
+  await prisma.asset.update({ where: { id: assetId }, data: { purchaseCost: 0 } })
+  await prisma.assetMeterReading.createMany({ data: [
+    { assetId: machine.id, readingType: 'HOURS', value: 1234.5 },
+    { assetId, readingType: 'HOURS', value: 9999, recordedAt: new Date('2024-01-01') },
+    { assetId, readingType: 'HOURS', value: 0, recordedAt: new Date('2025-01-01') },
+    { assetId, readingType: 'MILES', value: 90000 },
+    { assetId: truck.id, readingType: 'HOURS', value: 6000 },
+  ] })
+
+  await login(page, fixture.email, password)
+  await page.goto('/dashboard/assets')
+  const table = page.getByRole('table', { name: 'Assets' })
+  const columns = page.getByRole('button', { name: 'Columns', exact: true })
+  await columns.click()
+  const settings = page.getByRole('dialog', { name: 'Asset columns' })
+  await settings.getByLabel('Hours', { exact: true }).check()
+  await settings.getByLabel('Make / Model', { exact: true }).uncheck()
+  await settings.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: /^Filter by asset type/ }).click()
+  await page.getByRole('button', { name: 'Clear selection', exact: true }).click()
+  await page.getByRole('checkbox', { name: 'Equipment', exact: true }).check()
+  await page.keyboard.press('Escape')
+  await table.getByRole('button', { name: 'Hours', exact: true }).click()
+  const rows = table.locator('tbody tr')
+  await expect(rows.first()).toContainText('Wheel loader')
+  await expect(rows.first()).toContainText('1,234.5')
+  await expect(rows.first()).toContainText('$72,500.00')
+  await expect(rows.nth(1)).toContainText('Context Excavator')
+  await expect(rows.nth(1)).toContainText('$0.00')
+  await expect(rows.nth(1).getByRole('cell', { name: '0', exact: true })).toBeVisible()
+  await table.getByRole('button', { name: 'Hours', exact: true }).click()
+  await expect(rows.first()).toContainText('Context Excavator')
+
+  const header = table.getByRole('columnheader', { name: 'Asset', exact: true })
+  const original = (await header.boundingBox())!.width
+  const handle = header.getByRole('separator')
+  await handle.scrollIntoViewIfNeeded()
+  const grip = (await handle.boundingBox())!
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(grip.x + grip.width / 2 + 50, grip.y + grip.height / 2)
+  await page.mouse.up()
+  await expect.poll(async () => (await header.boundingBox())!.width).toBe(original + 50)
+  await page.reload()
+  await expect(table.getByRole('columnheader', { name: 'Hours', exact: true })).toBeVisible()
+  await expect(table.getByRole('columnheader', { name: 'Make / Model', exact: true })).toHaveCount(0)
+  await expect.poll(async () => (await header.boundingBox())!.width).toBe(original + 50)
+
+  await page.getByLabel('Search assets').fill('tx407k')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('Pickup truck')
+  await columns.click()
+  await settings.getByLabel('License plate', { exact: true }).check()
+  await settings.getByRole('button', { name: 'Done' }).click()
+  await expect(rows.first()).toContainText('TX-407 K')
+  await columns.click()
+  await settings.getByRole('button', { name: 'Restore defaults' }).click()
+  await settings.getByRole('button', { name: 'Done' }).click()
+  await expect(table.getByRole('columnheader', { name: 'Hours', exact: true })).toHaveCount(0)
+  await expect.poll(async () => (await header.boundingBox())!.width).toBe(original)
+})

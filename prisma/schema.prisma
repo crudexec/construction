@@ -34,6 +34,8 @@ model Company {
   vendors             Vendor[]
   contacts            Contact[]
   assets              Asset[]
+  assetImportReviews  AssetImportReview[]
+  feedbackRequests    FeedbackRequest[]
   assetYards          AssetYard[]
   procurementItems    ProcurementItem[]
   stockAlertConfigs   StockAlertConfig[]
@@ -80,6 +82,120 @@ model Company {
   lienReleases LienRelease[]
 }
 
+enum FeedbackStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+// Platform feedback access is granted explicitly, never through a public API.
+model FeedbackManager {
+  userId    String @id
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model FeedbackRequest {
+  id            String @id @default(cuid())
+  companyId     String
+  createdById   String?
+  createdByName String
+  clientId      String
+  title         String
+  pagePath      String?
+  status        FeedbackStatus @default(TODO)
+  version       Int @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  company       Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdBy     User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  messages      FeedbackMessage[]
+
+  @@unique([createdById, clientId])
+  @@index([companyId, status, createdAt, id])
+  @@index([createdById, createdAt, id])
+  @@index([status, createdAt, id])
+}
+
+model FeedbackMessage {
+  id           String @id @default(cuid())
+  requestId    String
+  authorId     String?
+  authorName   String
+  fromTeam     Boolean @default(false)
+  clientId     String
+  body         String
+  kind         String @default("MESSAGE")
+  createdAt    DateTime @default(now())
+  request      FeedbackRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  author       User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@unique([authorId, clientId])
+  @@index([requestId, createdAt, id])
+}
+
+// Temporary, capability-link review workspace. Decisions are staged, never
+// automatically applied to live assets. Only token hashes are retained.
+model AssetImportReview {
+  id            String   @id @default(cuid())
+  companyId     String
+  title         String
+  sourceDigest  String
+  tokenHash     String   @unique
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  submittedAt   DateTime?
+  submittedBy   String?
+  revision      Int      @default(0)
+  choices       Json
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  rows          AssetImportReviewRow[]
+  events        AssetImportReviewEvent[]
+
+  @@unique([companyId, sourceDigest])
+  @@index([companyId, createdAt])
+}
+
+model AssetImportReviewRow {
+  id            String   @id @default(cuid())
+  reviewId      String
+  position      Int
+  sourceFile    String
+  sourceRow     Int
+  sourceId      String?
+  kind          String
+  title         String
+  reason        String
+  context       Json
+  fields        Json
+  source        Json
+  decision      String?
+  values        Json     @default("{}")
+  notes         String   @default("")
+  reviewer      String?
+  revision      Int      @default(0)
+  updatedAt     DateTime @updatedAt
+  review        AssetImportReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewId, sourceFile, sourceRow])
+  @@index([reviewId, position])
+}
+
+model AssetImportReviewEvent {
+  id            String   @id @default(cuid())
+  reviewId      String
+  rowId         String?
+  action        String
+  actor         String
+  payload       Json
+  createdAt     DateTime @default(now())
+  review        AssetImportReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId, createdAt])
+}
+
 model User {
   id               String    @id @default(cuid())
   email            String    @unique
@@ -90,6 +206,9 @@ model User {
   avatar           String?
   role             Role      @default(STAFF)
   isActive         Boolean   @default(true)
+  feedbackManager  FeedbackManager?
+  feedbackRequests FeedbackRequest[]
+  feedbackMessages FeedbackMessage[]
   lastLogin        DateTime?
   resetToken       String?
   resetTokenExpiry DateTime?
@@ -2554,10 +2673,28 @@ model AssetIssue {
   comments     AssetIssueComment[]
   workOrders   WorkOrderIssue[]
   attachments  AssetIssueAttachment[]
+  parts        AssetIssuePart[]
 
+  maintenanceTaskId String?
+  maintenanceCycle  Int?
+  maintenanceTask   MaintenanceTask? @relation(fields: [maintenanceTaskId], references: [id], onDelete: SetNull)
+
+  @@unique([maintenanceTaskId, maintenanceCycle])
   @@index([assetId])
   @@index([status])
   @@index([urgency])
+}
+
+model AssetIssuePart {
+  id        String   @id @default(cuid())
+  issueId   String
+  name      String
+  checked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  issue AssetIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@index([issueId])
 }
 
 model AssetIssueComment {
@@ -2600,12 +2737,14 @@ model WorkOrder {
   companyId   String
   title       String
   description String?
+  descriptionFormat Json?
   status      WorkOrderStatus @default(SCHEDULED)
   assetId     String?
   sourceData  Json?
   sourceCreatedByName String?
 
   scheduledDate     DateTime?
+  scheduledEndDate  DateTime? @db.Date
   estimatedDuration Float? // hours
   actualDuration    Float? // hours
   estimatedCost     Float?
@@ -2634,6 +2773,7 @@ model WorkOrder {
 }
 
 model WorkOrderIssue {
+  position    Int      @default(0)
   id          String   @id @default(cuid())
   workOrderId String
   issueId     String
@@ -2731,11 +2871,26 @@ model MaintenanceSchedule {
 
   asset      Asset               @relation(fields: [assetId], references: [id], onDelete: Cascade)
   assignedTo User?               @relation("MaintenanceAssignee", fields: [assignedToId], references: [id])
+  cycle      Int                 @default(1)
+  tasks      MaintenanceTask[]
   records    MaintenanceRecord[]
 
   @@index([assetId])
   @@index([nextDueDate])
   @@index([isActive])
+}
+
+model MaintenanceTask {
+  id          String @id @default(cuid())
+  scheduleId  String
+  position    Int
+  title       String
+  description String?
+
+  schedule MaintenanceSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  issues   AssetIssue[]
+
+  @@index([scheduleId, position])
 }
 
 model MaintenanceRecord {

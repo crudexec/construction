@@ -1,3 +1,4 @@
+import { bulkEditAssets } from '@/lib/assets/bulk-edit'
 import { NextRequest, NextResponse } from 'next/server'
 import { createProfileData, AssetProfileError } from '@/lib/assets/create-profile'
 import { prisma } from '@/lib/prisma'
@@ -5,6 +6,7 @@ import { validateUser } from '@/lib/auth'
 import { Prisma } from '@prisma/client'
 import { AssetIdentityValidationError, parseAssetIdentity } from '@/lib/assets/identity'
 import { applyAssetContext, AssetContextError } from '@/lib/assets/context'
+import { AssetListValidationError, listAssets, parseAssetListParams } from '@/lib/assets/list'
 
 function getRequestToken(request: NextRequest) {
   const authHeader = request.headers.get('authorization')
@@ -32,6 +34,23 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url)
+    if (searchParams.get('view') === 'options') {
+      const options = await prisma.asset.findMany({
+        where: { companyId: user.companyId },
+        select: { id: true, name: true, equipmentId: true },
+        orderBy: [{ name: 'asc' }, { equipmentId: 'asc' }, { id: 'asc' }]
+      })
+      return NextResponse.json(options)
+    }
+    // Existing request pickers still consume the unpaginated array contract.
+    if (searchParams.has('page') || searchParams.has('pageSize')) {
+      const params = parseAssetListParams(searchParams)
+      const result = await prisma.$transaction(
+        tx => listAssets(tx, user.companyId, params),
+        { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
+      )
+      return NextResponse.json(result)
+    }
     const type = searchParams.get('type')
     const status = searchParams.get('status')
     const category = searchParams.get('category')?.trim()
@@ -91,6 +110,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(assets)
 
   } catch (error) {
+    if (error instanceof AssetListValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
+    }
     console.error('Error fetching assets:', error)
     return NextResponse.json(
       { error: 'Failed to fetch assets' },
@@ -236,5 +258,23 @@ export async function POST(request: NextRequest) {
       { error: 'Failed to create asset' },
       { status: 500 }
     )
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    const token = getRequestToken(request)
+    const user = token && await validateUser(token)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const body: unknown = await request.json()
+    const result = await prisma.$transaction(tx => bulkEditAssets(tx, user, body))
+    return NextResponse.json(result)
+  } catch (error) {
+    if (error instanceof SyntaxError) return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 })
+    if (error instanceof AssetContextError || error instanceof AssetIdentityValidationError) {
+      return NextResponse.json({ error: error.message }, { status: error instanceof AssetContextError ? error.status : 400 })
+    }
+    console.error('Error bulk editing assets:', error)
+    return NextResponse.json({ error: 'Could not update selected assets.' }, { status: 500 })
   }
 }

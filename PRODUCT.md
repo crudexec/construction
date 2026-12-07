@@ -31,7 +31,7 @@ Category: construction CRM. **Lead with vendor and subcontractor coordination (c
 
 - **Confirmed in the codebase:** lead pipeline, projects and tasks (budgets, dependencies, files, comments, escalations, task payments), a vendor database (service tags, contacts, ratings, contracts, milestones, preferred pricing), a vendor portal (`/vendor/*`: dashboard, tasks, contracts, milestones, ratings, settings), purchase orders, procurement, inventory, asset tracking, document generation, notifications, a client project view (`/client/project`), shared task/asset links, and onboarding.
 - Task budget fields are internal only. Vendors must not see internal budgets.
-- Next.js app. The public landing page is `src/app/page.tsx`, sign-up is `/register`, sign-in is `/login`, and vendor sign-in is `/vendor/login`.
+- Next.js app. The public landing page is `src/app/page.tsx`, public company signup is disabled (`/register` shows invitation guidance), sign-in is `/login`, and vendor sign-in is `/vendor/login`.
 - **Undecided:** pricing and plan tiers. The draft figures ($49 Starter / $149 Professional / Enterprise custom) are not confirmed and must not appear publicly.
 
 ## Brand Commitments

@@ -14,43 +14,44 @@ colors:
   serial: "#c42a22"
 typography:
   display:
-    fontFamily: "Sofia Sans, system-ui, sans-serif"
-    fontSize: "clamp(2.35rem, 4.6vw + 0.35rem, 4.5rem)"
-    fontWeight: 650
-    lineHeight: 1.02
-    letterSpacing: "-0.025em"
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, system-ui, sans-serif"
+    fontSize: "clamp(2.35rem, 4.4vw + 0.35rem, 4.25rem)"
+    fontWeight: 600
+    lineHeight: 1.05
+    letterSpacing: "-0.02em"
   headline:
-    fontFamily: "Sofia Sans Condensed, Arial Narrow, sans-serif"
-    fontSize: "clamp(2.1rem, 3.6vw + 0.6rem, 3.75rem)"
-    fontWeight: 800
-    lineHeight: 1
-    letterSpacing: "-0.015em"
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, system-ui, sans-serif"
+    fontSize: "clamp(2rem, 3vw + 0.6rem, 3.25rem)"
+    fontWeight: 600
+    lineHeight: 1.05
+    letterSpacing: "-0.02em"
   title:
-    fontFamily: "Sofia Sans Condensed, Arial Narrow, sans-serif"
-    fontSize: "1.5rem"
-    fontWeight: 700
-    lineHeight: 1.1
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, system-ui, sans-serif"
+    fontSize: "1.3125rem"
+    fontWeight: 600
+    lineHeight: 1.15
+    letterSpacing: "-0.015em"
   body:
-    fontFamily: "Sofia Sans, system-ui, sans-serif"
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, system-ui, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.5
   lede:
-    fontFamily: "Sofia Sans, system-ui, sans-serif"
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, system-ui, sans-serif"
     fontSize: "clamp(1.0625rem, 0.4vw + 0.95rem, 1.25rem)"
     fontWeight: 400
     lineHeight: 1.55
   label:
-    fontFamily: "Sofia Sans Condensed, Arial Narrow, sans-serif"
-    fontSize: "0.8125rem"
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, system-ui, sans-serif"
+    fontSize: "0.75rem"
     fontWeight: 500
     lineHeight: 1.2
   serial:
-    fontFamily: "Sofia Sans Condensed, Arial Narrow, sans-serif"
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, Inter, system-ui, sans-serif"
     fontSize: "1.375rem"
-    fontWeight: 700
+    fontWeight: 600
     lineHeight: 1.15
-    letterSpacing: "0.06em"
+    letterSpacing: "0.04em"
     fontFeature: "tnum"
 rounded:
   hairline: "1px"
@@ -117,7 +118,7 @@ components:
 
 **Creative North Star: "Carbonless Triplicate"**
 
-BuildFlo's public world is a numbered NCR purchase-order book. Every region of the page is a sheet of paper: white office copy, canary vendor copy, pink client copy. Pre-printed form furniture (company block, ruled fields, field labels, column heads, section heads) is near-black ink in a condensed sans; anything "filled in" (the job, the headline, line-item entries, list items) is carbon blue in a wider sans with a faint impression bleed. A numbering-machine red stamps each sheet's serial and marks the one thing that needs the contractor. Fields a copy does not carry print as a cross-hatched blockout, which is how the system says who sees what.
+BuildFlo's public world is a numbered NCR purchase-order book. Every region of the page is a sheet of paper: white office copy, canary vendor copy, pink client copy. Pre-printed form furniture (company block, ruled fields, field labels, column heads, section heads) is near-black ink; anything "filled in" (the job, the headline, line-item entries, list items) is carbon blue with a faint impression bleed. Both are set in SF Pro (Inter off Apple platforms). A numbering-machine red stamps each sheet's serial and marks the one thing that needs the contractor. Fields a copy does not carry print as a cross-hatched blockout, which is how the system says who sees what.
 
 Density is a working form, not a brochure: ruled rows, tabular numerals, labels above values, hairline column dividers, perforated dashes between tear-off parts. The hero sits on a carbon-blue desk with the other two copies offset behind the top sheet; every later section is another full-width sheet of the same book, carrying the next serial on its top rule. Motion is a single sheet shuffle when the copy changes, and nothing else.
 
@@ -125,7 +126,7 @@ Density is a working form, not a brochure: ruled rows, tabular numerals, labels 
 
 **Key Characteristics:**
 - Three paper colors own whole regions; the copy you hold tells who sees what.
-- Printed ink (condensed, near-black) versus filled-in entries (carbon blue with bleed).
+- Printed ink (near-black) versus filled-in entries (carbon blue with bleed), one SF-style family.
 - Numbering red is reserved for serials and "needs you".
 - Cross-hatch blockout replaces any value a copy does not carry.
 - Ruled, tabular, square-cornered; perforations are dashed rules.
@@ -159,21 +160,21 @@ Three carbonless papers, one printing ink, one carbon, one numbering red.
 
 ## Typography
 
-**Display Font:** Sofia Sans (with system-ui), loaded as `--font-entry`
-**Form Font:** Sofia Sans Condensed (with Arial Narrow), loaded as `--font-form`
+**Typeface:** SF Pro through the system stack (`-apple-system, BlinkMacSystemFont, 'SF Pro Text'`), so Mac, iPhone and iPad render Apple's own face. Every other platform gets Inter, self-hosted via next/font as `--font-inter` with `preload: false`, so Apple devices never download it. SF Pro is not licensed for web serving and is never self-hosted.
 
-**Character:** The condensed face is the printer's type on the blank form; the regular face is the hand that filled it in. Their contrast is the Two Inks Rule set in type.
+**Character:** One family, Apple-style: contrast comes from weight, size and tight display tracking, not from a second face. The Two Inks Rule is carried by colour and weight: printed form furniture is ink at regular or medium weight, filled-in entries are carbon blue at medium or semibold with the impression bleed.
 
 ### Hierarchy
-- **Display** (650, fluid to 4.5rem, 1.02): the hero headline, set as a carbon entry in the Description of work field. One per page.
-- **Headline** (800, fluid to 3.75rem, 1, condensed): printed section heads on each sheet, in ink.
-- **Title** (700, 1.5rem, 1.1, condensed): sub-heads such as stub titles and copy-column heads. Button labels use the same face at 1.125rem.
-- **Body** (400, 1rem, 1.5): running copy. Ledes and the hero notes step up fluidly to 1.25rem at 1.55 and cap at 62ch.
-- **Label** (500, 0.8125rem, 1.2, condensed, mixed case): field labels, table column heads, fine print, in faded ink. Never uppercase.
-- **Serial** (700, condensed, 0.06em tracking, tabular numerals): form numbers at 1.375rem in the hero and 1.125rem on section sheets; stub numerals at 2.25rem in carbon.
+- **Display** (600, fluid to 4.25rem, 1.05, -0.02em): the hero headline, set as a carbon entry in the Description of work field. One per page.
+- **Headline** (600, fluid to 3.25rem, 1.05, -0.02em): printed section heads on each sheet, in ink.
+- **Title** (600, 1.3125rem, 1.15, -0.015em): sub-heads such as stub titles and copy-column heads. Ledger row heads step up fluidly to 1.625rem. Buttons are 500 at 1.0625rem, -0.01em.
+- **Body** (400, 1rem, 1.5): running copy. Ledes and the hero notes step up fluidly to 1.25rem at 1.55 and cap at 62ch. The page sets antialiased font smoothing.
+- **Label** (500, 0.75rem, 1.2, mixed case): field labels, table column heads, fine print, in faded ink. Never uppercase.
+- **Serial** (600, 0.04em tracking, tabular numerals): form numbers at 1.375rem in the hero and 1.125rem on section sheets; stub numerals at 2.25rem in carbon.
+- **Tracking:** display sizes use -0.02em. SF Pro Display is already tight, so don't go tighter; Inter tolerates it, SF collides past it.
 
 ### Named Rules
-**The Mixed-Case Label Rule.** Field labels are printed the way a form prints them: small, condensed, mixed case, faded ink, above the value. No tracked-out uppercase labels.
+**The Mixed-Case Label Rule.** Field labels are printed the way a form prints them: small, mixed case, faded ink, above the value. No tracked-out uppercase labels.
 
 **The Tabular Rule.** Any column of numbers or serials uses tabular numerals and right-aligns amounts.
 
@@ -200,7 +201,7 @@ Square paper. Sheets, buttons, and copy tabs have a barely-there 2px corner (`ro
 
 ### Buttons
 Printed, square, and weighty.
-- **Shape:** near-square corners (2px), minimum height 3rem, condensed 700 label at 1.125rem.
+- **Shape:** near-square corners (2px), minimum height 3rem, 500 label at 1.0625rem.
 - **Primary:** carbon fill and border with white text; an inline 1.15rem stroke icon may lead the label. Hover deepens to Deep Carbon.
 - **Secondary:** transparent with a 1.5px printed-rule outline and ink text; hover fills with ink and turns the text white.
 - **Focus:** 2px carbon outline at 3px offset (canary on the carbon footer). Transitions are 180ms color only, no lift.
@@ -216,10 +217,10 @@ The hero container: a full-width paper sheet with a printed company block (wordm
 Inline cross-hatch at the width of the hidden value, labelled "Not on this copy" for assistive tech. Used for values a copy does not carry and, as a fixed 3.5rem by 1rem swatch, to list what a copy blocks out.
 
 ### Ruled Lists and Ledger
-Lists are ruled rows (min 3.25rem, 1px hairline) at 1.125rem; included items are carbon entries and blocked items lead with a blockout swatch. The ledger shows one document per row: a condensed title cell, a carbon "in BuildFlo" entry, and a struck-through faded-ink "instead of" cell.
+Lists are ruled rows (min 3.25rem, 1px hairline) at 1.125rem; included items are carbon entries and blocked items lead with a blockout swatch. The ledger shows one document per row: a semibold title cell, a carbon "in BuildFlo" entry, and a struck-through faded-ink "instead of" cell.
 
 ### Navigation
-Condensed 600 at 1rem in ink, underline on hover, inside the company block. The footer is a carbon routing band: wordmark and form number, a routing line with paper swatches (White: office / Canary: vendor / Pink: client), links, and copyright in white at 75%.
+Medium (500) at 0.9375rem in ink, underline on hover, inside the company block. The footer is a carbon routing band: wordmark and form number, a routing line with paper swatches (White: office / Canary: vendor / Pink: client), links, and copyright in white at 75%.
 
 ### Email Line
 The closing action is the address itself, set large as a carbon entry with a 2px carbon underline that turns numbering red on hover.
@@ -228,7 +229,7 @@ The closing action is the address itself, set large as a carbon entry with a 2px
 
 ### Do:
 - **Do** fill whole regions with a paper color and let the paper say whose copy it is (white office, canary vendor, pink client).
-- **Do** set anything filled in as a carbon entry in Sofia Sans with the impression bleed, and anything pre-printed as ink in Sofia Sans Condensed.
+- **Do** set anything filled in as a carbon entry with the impression bleed, and anything pre-printed as ink, both in the SF Pro / Inter stack.
 - **Do** give each new sheet the next serial, right-aligned on a printed rule above its heading.
 - **Do** show hidden values as cross-hatch blockout at the value's width, never as an empty cell or a lock icon.
 - **Do** separate tear-off parts with 2px dashed perforations and rows with 1px hairlines.

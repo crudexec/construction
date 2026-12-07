@@ -5,6 +5,72 @@ import { getEmailService } from '@/lib/email'
 import { teamInviteTemplate } from '@/lib/email/templates/notifications'
 import crypto from 'crypto'
 
+// Invitations are separate from users until the recipient accepts.
+export async function GET(request: NextRequest) {
+  try {
+    const token = request.headers.get('authorization')?.replace('Bearer ', '') || request.cookies.get('auth-token')?.value
+    const user = token ? await validateUser(token) : null
+    if (!user || user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Unauthorized - Admin access required' }, { status: 401 })
+    }
+
+    const [invites, members] = await Promise.all([
+      prisma.teamInvite.findMany({
+        where: { companyId: user.companyId, isAccepted: false },
+        select: { id: true, email: true, firstName: true, lastName: true, role: true, createdAt: true, expiresAt: true },
+        orderBy: { createdAt: 'desc' }
+      }),
+      prisma.user.findMany({
+        where: { companyId: user.companyId, isActive: true },
+        select: { email: true }
+      })
+    ])
+    // Hide invitations already resolved by an administrator and older duplicates.
+    const seen = new Set(members.map(member => member.email.trim().toLowerCase()))
+    return NextResponse.json(invites.filter(invite => {
+      const email = invite.email.trim().toLowerCase()
+      if (seen.has(email)) return false
+      seen.add(email)
+      return true
+    }))
+  } catch (error) {
+    console.error('Error fetching team invitations:', error)
+    return NextResponse.json({ error: 'Failed to fetch invitations' }, { status: 500 })
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const token = request.headers.get('authorization')?.replace('Bearer ', '') || request.cookies.get('auth-token')?.value
+    const user = token ? await validateUser(token) : null
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    if (user.role !== 'ADMIN') return NextResponse.json({ error: 'Admin access required' }, { status: 403 })
+
+    const id = request.nextUrl.searchParams.get('id')?.trim()
+    if (!id) return NextResponse.json({ error: 'Invitation ID is required' }, { status: 400 })
+
+    const removed = await prisma.$transaction(async tx => {
+      const invite = await tx.teamInvite.findFirst({
+        where: { id, companyId: user.companyId, isAccepted: false },
+        select: { email: true },
+      })
+      if (!invite) return 0
+      // The list groups invitations by email. Revoke older pending duplicates too,
+      // so another invitation/link cannot reappear after removing the visible one.
+      const result = await tx.teamInvite.deleteMany({
+        where: { companyId: user.companyId, email: { equals: invite.email, mode: 'insensitive' }, isAccepted: false },
+      })
+      return result.count
+    })
+
+    if (!removed) return NextResponse.json({ error: 'Invitation not found or already accepted' }, { status: 404 })
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('Error removing team invitation:', error)
+    return NextResponse.json({ error: 'Failed to remove invitation' }, { status: 500 })
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
     const authHeader = request.headers.get('authorization')
@@ -20,20 +86,30 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
-    const { email, firstName, lastName, role } = body
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
+    const firstName = typeof body.firstName === 'string' ? body.firstName.trim() : ''
+    const lastName = typeof body.lastName === 'string' ? body.lastName.trim() : ''
+    const role = body.role || 'STAFF'
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !firstName || !lastName ||
+        !['ADMIN', 'STAFF', 'SUBCONTRACTOR', 'CLIENT'].includes(role)) {
+      return NextResponse.json({ error: 'Enter a valid email, name, and role' }, { status: 400 })
+    }
     
     console.log('Creating invite for:', { email, firstName, lastName, role, companyId: user.companyId })
 
     // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email }
+    const existingUser = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' } }
     })
 
     if (existingUser) {
       // If user exists but is inactive AND belongs to the same company, reactivate them
       if (!existingUser.isActive && existingUser.companyId === user.companyId) {
+        if (await prisma.feedbackManager.findUnique({ where: { userId: existingUser.id } })) {
+          return NextResponse.json({ error: 'Company admins cannot reactivate a platform super admin account.' }, { status: 403 })
+        }
         const reactivatedUser = await prisma.user.update({
-          where: { id: existingUser.id },
+          where: { id: existingUser.id, feedbackManager: { is: null } },
           data: {
             isActive: true,
             firstName: firstName || existingUser.firstName,
@@ -57,112 +133,45 @@ export async function POST(request: NextRequest) {
       }
 
       // User exists and is active, or belongs to different company
-      return NextResponse.json({ error: 'User with this email already exists' }, { status: 400 })
-    }
-
-    // Check if there's already a pending invite for this email
-    const existingInvite = await prisma.teamInvite.findFirst({
-      where: {
-        email,
-        companyId: user.companyId,
-        isAccepted: false,
-        expiresAt: {
-          gte: new Date()
-        }
-      }
-    })
-
-    if (existingInvite) {
-      // Return the existing invite URL and resend the email
-      const host = request.headers.get('host') || 'localhost:3000'
-      const protocol = host.includes('localhost') ? 'http' : 'https'
-      const inviteUrl = `${process.env.NEXT_PUBLIC_APP_URL || `${protocol}://${host}`}/invite/${existingInvite.token}`
-
-      // Resend the invitation email
-      let emailSent = false
-      try {
-        const company = await prisma.company.findUnique({
-          where: { id: user.companyId },
-          select: { appName: true }
-        })
-        const companyName = company?.appName || 'BuildFlow'
-        const emailService = await getEmailService(user.companyId)
-
-        if (emailService.isConfigured()) {
-          const inviterName = `${user.firstName} ${user.lastName}`.trim() || user.email
-
-          const emailTemplate = teamInviteTemplate({
-            recipientName: existingInvite.firstName || 'Team Member',
-            recipientEmail: existingInvite.email,
-            invitedBy: inviterName,
-            role: existingInvite.role,
-            inviteUrl,
-            expiresAt: existingInvite.expiresAt.toLocaleDateString('en-US', {
-              weekday: 'long',
-              year: 'numeric',
-              month: 'long',
-              day: 'numeric'
-            }),
-            companyName
-          })
-
-          const emailResult = await emailService.send({
-            to: existingInvite.email,
-            subject: emailTemplate.subject,
-            html: emailTemplate.html,
-            text: emailTemplate.text
-          })
-
-          emailSent = emailResult.success
-          if (!emailResult.success) {
-            console.error('Failed to resend invite email:', emailResult.error)
-          }
-        }
-      } catch (emailError) {
-        console.error('Error resending invite email:', emailError)
-      }
-
       return NextResponse.json({
-        invite: {
-          id: existingInvite.id,
-          email: existingInvite.email,
-          firstName: existingInvite.firstName,
-          lastName: existingInvite.lastName,
-          role: existingInvite.role,
-          token: existingInvite.token,
-          expiresAt: existingInvite.expiresAt
-        },
-        inviteUrl,
-        emailResent: emailSent,
-        message: emailSent ? 'Invitation email resent successfully' : 'Existing invite found (email may not have been sent)'
-      })
+        error: existingUser.companyId === user.companyId
+          ? 'This person is already an active member of your team.'
+          : 'This email belongs to an account in another company. Contact support to resolve the company association before inviting them.',
+        code: existingUser.companyId === user.companyId ? 'ALREADY_ON_TEAM' : 'ACCOUNT_COMPANY_CONFLICT'
+      }, { status: 409 })
     }
 
-    // Generate unique invite token
-    const inviteToken = crypto.randomBytes(32).toString('hex')
-    
-    // Set expiry to 7 days from now
-    const expiresAt = new Date()
-    expiresAt.setDate(expiresAt.getDate() + 7)
-
-    // Create team invite
-    const invite = await prisma.teamInvite.create({
-      data: {
-        email,
-        firstName,
-        lastName,
-        role: role || 'STAFF',
-        token: inviteToken,
-        companyId: user.companyId,
-        invitedById: user.id,
-        expiresAt
-      }
+    // Reuse the latest unaccepted invitation, renewing expired links on resend.
+    const existingInvite = await prisma.teamInvite.findFirst({
+      where: { email: { equals: email, mode: 'insensitive' }, companyId: user.companyId, isAccepted: false },
+      orderBy: { createdAt: 'desc' }
     })
+    const now = new Date()
+    const renewed = !!existingInvite && existingInvite.expiresAt <= now
+    const invite = existingInvite
+      ? renewed
+        ? await prisma.teamInvite.update({
+            where: { id: existingInvite.id },
+            data: { token: crypto.randomBytes(32).toString('hex'), expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000) }
+          })
+        : existingInvite
+      : await prisma.teamInvite.create({
+          data: {
+            email, firstName, lastName, role,
+            token: crypto.randomBytes(32).toString('hex'),
+            companyId: user.companyId, invitedById: user.id,
+            expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+          }
+        })
 
-    // Generate invite URL - using the host from the request if NEXT_PUBLIC_APP_URL is not set
-    const host = request.headers.get('host') || 'localhost:3000'
-    const protocol = host.includes('localhost') ? 'http' : 'https'
-    const inviteUrl = `${process.env.NEXT_PUBLIC_APP_URL || `${protocol}://${host}`}/invite/${inviteToken}`
+    // Invitations belong to the app serving this request. A stale build-time
+    // NEXT_PUBLIC_APP_URL must not send recipients to another deployment/domain.
+    const publicUrl = new URL(request.url)
+    const forwardedHost = request.headers.get('x-forwarded-host')?.split(',')[0].trim()
+    const forwardedProtocol = request.headers.get('x-forwarded-proto')?.split(',')[0].trim()
+    const host = forwardedHost || request.headers.get('host') || publicUrl.host
+    const protocol = forwardedProtocol === 'https' || forwardedProtocol === 'http' ? `${forwardedProtocol}:` : publicUrl.protocol
+    const inviteUrl = new URL(`/invite/${invite.token}`, `${protocol}//${host}`).toString()
 
     // Create activity log for invitation creation
     try {
@@ -174,7 +183,7 @@ export async function POST(request: NextRequest) {
         orderBy: { updatedAt: 'desc' }
       })
 
-      if (recentProject) {
+      if (recentProject && !existingInvite) {
         await prisma.activity.create({
           data: {
             type: 'user_invited',
@@ -205,12 +214,12 @@ export async function POST(request: NextRequest) {
         const inviterName = `${user.firstName} ${user.lastName}`.trim() || user.email
 
         const emailTemplate = teamInviteTemplate({
-          recipientName: firstName || 'Team Member',
-          recipientEmail: email,
+          recipientName: invite.firstName || 'Team Member',
+          recipientEmail: invite.email,
           invitedBy: inviterName,
-          role: role || 'STAFF',
+          role: invite.role,
           inviteUrl,
-          expiresAt: expiresAt.toLocaleDateString('en-US', {
+          expiresAt: invite.expiresAt.toLocaleDateString('en-US', {
             weekday: 'long',
             year: 'numeric',
             month: 'long',
@@ -220,7 +229,7 @@ export async function POST(request: NextRequest) {
         })
 
         const emailResult = await emailService.send({
-          to: email,
+          to: invite.email,
           subject: emailTemplate.subject,
           html: emailTemplate.html,
           text: emailTemplate.text
@@ -252,6 +261,8 @@ export async function POST(request: NextRequest) {
       },
       inviteUrl,
       emailSent,
+      resent: !!existingInvite,
+      renewed,
       message: emailSent ? 'Invitation sent successfully' : 'Invitation created but email could not be sent'
     })
   } catch (error) {

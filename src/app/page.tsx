@@ -1,11 +1,11 @@
 import Link from 'next/link'
-import { Sofia_Sans, Sofia_Sans_Condensed } from 'next/font/google'
+import { Inter } from 'next/font/google'
 import { Mail } from 'lucide-react'
 import { PurchaseOrder } from '@/components/landing/purchase-order'
 import styles from './landing.module.css'
 
-const sofia = Sofia_Sans({ subsets: ['latin'], variable: '--font-entry', display: 'swap' })
-const sofiaCondensed = Sofia_Sans_Condensed({ subsets: ['latin'], variable: '--font-form', display: 'swap' })
+// Fallback for non-Apple devices; Apple devices render SF Pro from the system stack and never fetch it.
+const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap', preload: false })
 
 const steps = [
   {
@@ -91,7 +91,7 @@ export default function HomePage() {
   )
 
   return (
-    <main className={`${styles.page} ${sofia.variable} ${sofiaCondensed.variable}`}>
+    <main className={`${styles.page} ${inter.variable}`}>
       <div className={styles.hero}>
         <PurchaseOrder header={header} />
       </div>
@@ -206,7 +206,7 @@ export default function HomePage() {
           <span className={styles.entry}>info@buildfloapp.com</span>
         </a>
         <p className={styles.aside}>
-          Rather try it yourself? <Link href="/register">Start a free trial</Link>
+          Already have an account? <Link href="/login">Sign in</Link>
         </p>
       </section>
 

@@ -140,7 +140,7 @@ export function PurchaseOrder({ header }: { header: ReactNode }) {
             <Mail aria-hidden="true" />
             Email us
           </a>
-          <Link href="/register" className={styles.secondaryButton}>Start free trial</Link>
+          <Link href="/login" className={styles.secondaryButton}>Sign in</Link>
         </div>
 
         <fieldset className={styles.copyPicker}>

@@ -9,8 +9,8 @@ import {
   Users,
   FolderOpen,
   Settings,
-  ChevronLeft,
-  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   LogOut,
   Activity,
   Truck,
@@ -133,28 +133,30 @@ export function Sidebar() {
             </span>
           </div>
         )}
-        {isCollapsed && (
+        {isCollapsed && (isMobile ? (
           <Building2 className="h-4 w-4 text-amber-400 mx-auto" />
-        )}
+        ) : (
+          <button
+            onClick={() => setCollapsed(false)}
+            className="group mx-auto p-1 rounded text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+          >
+            <Building2 className="h-4 w-4 text-amber-400 group-hover:hidden group-focus-visible:hidden" />
+            <PanelLeftOpen className="h-4 w-4 hidden group-hover:block group-focus-visible:block" />
+          </button>
+        ))}
         {!isMobile && !isCollapsed && (
           <button
-            onClick={() => setCollapsed(!isCollapsed)}
-            className="p-0.5 text-slate-400 hover:text-white hover:bg-slate-700 rounded transition-colors"
+            onClick={() => setCollapsed(true)}
+            className="p-1 text-slate-400 hover:text-white hover:bg-slate-700 rounded transition-colors"
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
           >
-            <ChevronLeft className="h-3.5 w-3.5" />
+            <PanelLeftClose className="h-4 w-4" />
           </button>
         )}
       </div>
-
-      {/* Expand button when collapsed */}
-      {!isMobile && isCollapsed && (
-        <button
-          onClick={() => setCollapsed(false)}
-          className="flex items-center justify-center h-6 border-b border-slate-700 text-slate-400 hover:text-white hover:bg-slate-700 transition-colors"
-        >
-          <ChevronRight className="h-3 w-3" />
-        </button>
-      )}
 
       {/* Navigation */}
       <nav className="flex-1 py-1 overflow-y-auto">

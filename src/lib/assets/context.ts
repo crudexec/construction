@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client'
+import { Prisma, type Asset } from '@prisma/client'
 
 export class AssetContextError extends Error {
   constructor(message: string, public status = 400) { super(message) }
@@ -45,6 +45,28 @@ export async function resolvePerson(tx: Prisma.TransactionClient, companyId: str
   return person
 }
 
+type Location = Pick<Asset, 'currentProjectId' | 'currentYardId' | 'currentLocation'>
+
+export function locationChanged(previous: Location, next: Location) {
+  return next.currentProjectId !== previous.currentProjectId || next.currentYardId !== previous.currentYardId ||
+    (!next.currentProjectId && !next.currentYardId && next.currentLocation !== previous.currentLocation)
+}
+
+// Callers lock the assets before closing their current location periods.
+export async function recordAssetMoves(tx: Prisma.TransactionClient, assetIds: string[], location: Location, actorId: string, changedAt: Date) {
+  if (!assetIds.length) return
+  const openPeriods = { assetId: { in: assetIds }, removedAt: null }
+  const future = await tx.assetJobAssignment.findFirst({ where: { ...openPeriods, assignedAt: { gt: changedAt } }, select: { id: true } })
+  if (future) throw new AssetContextError('Location date cannot precede the current location period')
+  await tx.assetJobAssignment.updateMany({ where: openPeriods, data: { removedAt: changedAt } })
+  if (location.currentProjectId || location.currentYardId) {
+    await tx.assetJobAssignment.createMany({ data: assetIds.map(assetId => ({
+      assetId, projectId: location.currentProjectId, yardId: location.currentYardId,
+      locationName: location.currentLocation, assignedAt: changedAt, createdById: actorId
+    })) })
+  }
+}
+
 // One transaction/row lock keeps current context and its history consistent across entry points.
 export async function applyAssetContext(tx: Prisma.TransactionClient, assetId: string, actor: Actor, patch: ContextPatch, changedAt?: Date) {
   const asset = await lockAsset(tx, assetId, actor.companyId)
@@ -59,15 +81,7 @@ export async function applyAssetContext(tx: Prisma.TransactionClient, assetId: s
       : legacyText === asset.currentLocation
         ? { currentProjectId: asset.currentProjectId, currentYardId: asset.currentYardId, currentLocation: legacyText }
         : { currentProjectId: null, currentYardId: null, currentLocation: legacyText }
-    const changed = location.currentProjectId !== asset.currentProjectId || location.currentYardId !== asset.currentYardId || (!location.currentProjectId && !location.currentYardId && location.currentLocation !== asset.currentLocation)
-    if (changed) {
-      const future = await tx.assetJobAssignment.findFirst({ where: { assetId, removedAt: null, assignedAt: { gt: changedAt } } })
-      if (future) throw new AssetContextError('Location date cannot precede the current location period')
-      await tx.assetJobAssignment.updateMany({ where: { assetId, removedAt: null }, data: { removedAt: changedAt } })
-      if (location.currentProjectId || location.currentYardId) {
-        await tx.assetJobAssignment.create({ data: { assetId, projectId: location.currentProjectId, yardId: location.currentYardId, locationName: location.currentLocation, assignedAt: changedAt, createdById: actor.id } })
-      }
-    }
+    if (locationChanged(asset, location)) await recordAssetMoves(tx, [assetId], location, actor.id, changedAt)
     Object.assign(data, location)
   }
   if (patch.currentAssigneeId !== undefined) {

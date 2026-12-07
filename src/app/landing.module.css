@@ -14,8 +14,9 @@
   --carbon-deep: #1f2a6b;
   --serial: #c42a22;
 
-  --font-form-stack: var(--font-form), 'Arial Narrow', sans-serif;
-  --font-entry-stack: var(--font-entry), system-ui, sans-serif;
+  /* SF Pro on Apple devices (system stack); Inter, its closest open relative, everywhere else. */
+  --font-entry-stack: -apple-system, BlinkMacSystemFont, 'SF Pro Text', var(--font-inter), system-ui, sans-serif;
+  --font-form-stack: var(--font-entry-stack);
 
   --gutter: clamp(1rem, 4vw, 3rem);
   --measure: 62ch;
@@ -28,6 +29,8 @@
   font-family: var(--font-entry-stack);
   font-size: 1rem;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .page *,
@@ -72,9 +75,9 @@
 .serial {
   color: var(--serial);
   font-family: var(--font-form-stack);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 
 .needsYou {
@@ -172,17 +175,17 @@
   display: grid;
   gap: 0.1rem;
   font-family: var(--font-form-stack);
-  font-size: 2rem;
-  font-weight: 800;
+  font-size: 1.625rem;
+  font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.025em;
   text-decoration: none;
 }
 
 .brand span {
   color: var(--ink-soft);
-  font-size: 0.875rem;
-  font-weight: 500;
+  font-size: 0.8125rem;
+  font-weight: 400;
   letter-spacing: 0;
 }
 
@@ -192,8 +195,8 @@
   align-items: center;
   gap: 0.25rem 1.5rem;
   font-family: var(--font-form-stack);
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 0.9375rem;
+  font-weight: 500;
 }
 
 .navLinks a {
@@ -247,7 +250,7 @@
 .lineItems thead th {
   color: var(--ink-soft);
   font-family: var(--font-form-stack);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.2;
 }
@@ -279,10 +282,10 @@
 
 .description h1 {
   margin: 0;
-  font-size: clamp(2.35rem, 4.6vw + 0.35rem, 4.5rem);
-  font-weight: 650;
-  line-height: 1.02;
-  letter-spacing: -0.025em;
+  font-size: clamp(2.35rem, 4.4vw + 0.35rem, 4.25rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -319,7 +322,7 @@
 }
 
 .lineItems tbody th {
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .lineItems .amountCol {
@@ -346,9 +349,10 @@
   padding: 0.75rem 1.4rem;
   border-radius: 2px;
   font-family: var(--font-form-stack);
-  font-size: 1.125rem;
-  font-weight: 700;
+  font-size: 1.0625rem;
+  font-weight: 500;
   line-height: 1;
+  letter-spacing: -0.01em;
   text-decoration: none;
   white-space: nowrap;
   transition:
@@ -454,7 +458,7 @@
 
 .copyPicker strong {
   margin-inline-end: 0.3em;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .finePrint {
@@ -535,10 +539,10 @@
 .section h2 {
   margin-block: 0;
   font-family: var(--font-form-stack);
-  font-size: clamp(2.1rem, 3.6vw + 0.6rem, 3.75rem);
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.015em;
+  font-size: clamp(2rem, 3vw + 0.6rem, 3.25rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
@@ -554,9 +558,10 @@
 .section h3 {
   margin: 0;
   font-family: var(--font-form-stack);
-  font-size: 1.5rem;
-  font-weight: 700;
-  line-height: 1.1;
+  font-size: 1.3125rem;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
 }
 
 /* How it works: tear-off stubs separated by perforations. */
@@ -621,9 +626,10 @@
 .ledger tbody th {
   width: 24%;
   font-family: var(--font-form-stack);
-  font-size: clamp(1.375rem, 1.2vw + 0.9rem, 1.875rem);
-  font-weight: 700;
-  line-height: 1.1;
+  font-size: clamp(1.25rem, 1vw + 0.9rem, 1.625rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 .ledger td {
@@ -690,7 +696,7 @@
 }
 
 .aside a {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* The close: the email address is the action. */
@@ -707,7 +713,7 @@
   padding-block-end: 0.5rem;
   border-block-end: 2px solid var(--carbon);
   font-size: clamp(1.6rem, 4vw + 0.4rem, 3.5rem);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.1;
   letter-spacing: -0.02em;
   text-decoration: none;
@@ -934,13 +940,24 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     justify-self: stretch;
     padding-block: 1rem 0.5rem;
-    border-block-start: 1px solid var(--rule-strong);
+    box-shadow: inset 0 1px 0 var(--rule-strong);
   }
 
   .copyPicker label {
     justify-content: center;
     padding-inline: 0.4rem;
     text-align: center;
+    line-height: 1.2;
+  }
+
+  .copyPicker label > span {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .copyPicker strong {
+    margin-inline-end: 0;
   }
 
   .copyPicker label:has(input:checked) {
@@ -951,8 +968,10 @@
     display: none;
   }
 
+  /* Floated, the legend leaves the fieldset edge and lays out as an ordinary grid row. */
   .copyPicker legend {
-    float: none;
+    float: left;
+    width: 100%;
     grid-column: 1 / -1;
     margin-block-end: 0.5rem;
   }

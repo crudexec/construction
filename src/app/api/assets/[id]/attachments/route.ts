@@ -1,11 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { ordersForAsset } from '@/lib/work-orders/asset-scope'
 import { validateUser } from '@/lib/auth'
 import { writeFile, mkdir, unlink } from 'fs/promises'
 import path from 'path'
 
 const ALLOWED_PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 const MAX_SIZE = 10 * 1024 * 1024
+
+const fileFields = { id: true, fileName: true, fileSize: true, mimeType: true, url: true, createdAt: true } as const
+
+function repairFileCategory(file: { mimeType: string; fileName: string }) {
+  const type = file.mimeType.toLowerCase()
+  if (type.startsWith('image/')) return 'PHOTO'
+  if ((!type || type === 'application/octet-stream') && /\.(jpe?g|png|gif|webp|heic|heif|avif|bmp|tiff?)$/i.test(file.fileName)) return 'PHOTO'
+  return 'DOCUMENT'
+}
+
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const token = request.headers.get('authorization')?.replace('Bearer ', '') || request.cookies.get('auth-token')?.value
+    const user = token && await validateUser(token)
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const { id: assetId } = await params
+    const asset = await prisma.asset.findFirst({
+      where: { id: assetId, companyId: user.companyId },
+      select: { attachments: { select: { ...fileFields, category: true } } }
+    })
+    if (!asset) return NextResponse.json({ error: 'Asset not found' }, { status: 404 })
+    const [issues, orders] = await Promise.all([
+      prisma.assetIssueAttachment.findMany({
+        where: { issue: { assetId, asset: { companyId: user.companyId } } },
+        select: { ...fileFields, issue: { select: { id: true, title: true } } }
+      }),
+      prisma.workOrderAttachment.findMany({
+        where: { workOrder: { companyId: user.companyId, ...ordersForAsset(assetId) } },
+        select: { ...fileFields, workOrder: { select: { id: true, title: true } } }
+      })
+    ])
+    const files = [
+      ...asset.attachments.map(file => ({ ...file, source: null })),
+      ...issues.map(({ issue, ...file }) => ({ ...file, category: repairFileCategory(file), source: { kind: 'issue', ...issue } })),
+      ...orders.map(({ workOrder, ...file }) => ({ ...file, category: repairFileCategory(file), source: { kind: 'order', ...workOrder } }))
+    ]
+    files.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || a.id.localeCompare(b.id))
+    return NextResponse.json(files, { headers: { 'Cache-Control': 'private, no-store' } })
+  } catch (error) {
+    console.error('Error fetching asset attachments:', error)
+    return NextResponse.json({ error: 'Failed to load photos and documents' }, { status: 500 })
+  }
+}
 
 export async function POST(
   request: NextRequest,

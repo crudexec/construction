@@ -30,7 +30,9 @@ async function mockAssetApi(page: Page, baseURL: string) {
     if (path === '/api/asset-field-layout') response = { order: defaultAssetFieldOrder([]), version: 0, customFields: [] }
     if (path === '/api/asset-statuses') response = [companyStatus]
     if (path === '/api/assets') {
-      response = [asset]
+      response = new URL(request.url()).searchParams.has('page')
+        ? { data: [asset], pagination: { page: 1, pageSize: 25, total: 1, totalPages: 1 }, summary: { availableCount: 1, inUseCount: 0, maintenanceCount: 0, totalValue: 0 } }
+        : [asset]
       if (method === 'POST') {
         const data = request.postDataJSON()
         savedPayloads.push(data)
@@ -124,8 +126,8 @@ test('shows latest readings, opens the add form, and refreshes readings and issu
 
   await page.getByRole('button', { name: 'View issues: 1 open' }).click()
   await page.getByRole('button', { name: /Hydraulic leak/ }).click()
-  await page.locator('select').filter({ has: page.locator('option[value="RESOLVED"]') }).selectOption('RESOLVED')
-  await expect(page.getByRole('button', { name: /Hydraulic leak/ })).toContainText('RESOLVED')
+  await page.getByLabel('Issue status', { exact: true }).selectOption('RESOLVED')
+  await expect(page.getByLabel('Issue status', { exact: true })).toHaveValue('RESOLVED')
   await page.getByRole('button', { name: 'Overview', exact: true }).click()
   await expect(page.getByRole('button', { name: 'View issues: 0 open' })).toBeVisible()
 })
