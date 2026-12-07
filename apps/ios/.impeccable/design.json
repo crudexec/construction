@@ -1,0 +1,193 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-09T05:50:01.243573+00:00",
+  "title": "Design System: BuildFlo for iOS",
+  "extensions": {
+    "colorMeta": {
+      "app-icon-blue": {
+        "role": "primary",
+        "displayName": "App-icon blue (synthesized preview ramp; not UI tokens)",
+        "tonalRamp": [
+          "oklch(15% 0.20 263)",
+          "oklch(27% 0.20 263)",
+          "oklch(38% 0.20 263)",
+          "oklch(50% 0.20 263)",
+          "oklch(61% 0.20 263)",
+          "oklch(73% 0.20 263)",
+          "oklch(84% 0.20 263)",
+          "oklch(95% 0.20 263)"
+        ]
+      },
+      "app-icon-mark": {
+        "role": "neutral",
+        "displayName": "App-icon white (synthesized preview ramp; not UI tokens)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(27% 0 0)",
+          "oklch(38% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(73% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": ".largeTitle.bold(): sign-in wordmark; system navigation title is separately owned by NavigationSplitView."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": ".title2.bold(): asset, project, vendor and issue detail titles; the sign-in “Your team. Ready for the next job.” statement uses semibold, while its supporting line uses default secondary text."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": ".headline: asset names, project and task names, milestone titles, vendor company names, contact names and activity headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Default native body: text, fields and content; size follows Dynamic Type."
+      },
+      "subheadline": {
+        "displayName": "Subheadline",
+        "purpose": ".subheadline: supporting detail and notices; directory counts and task-comment authors use semibold."
+      },
+      "footnote": {
+        "displayName": "Footnote",
+        "purpose": ".footnote: attachment and request guidance."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": ".caption: secondary metadata."
+      },
+      "status": {
+        "displayName": "Status",
+        "purpose": ".caption.weight(.medium): primary status text, colored symbol."
+      },
+      "identifier": {
+        "displayName": "Identifier",
+        "purpose": ".caption.weight(.semibold): secondary list identifier."
+      },
+      "detail-identifier": {
+        "displayName": "Detail Identifier",
+        "purpose": ".subheadline.monospaced().weight(.medium): selectable detail identifier."
+      }
+    },
+    "shadows": [],
+    "motion": [],
+    "breakpoints": []
+  },
+  "components": [
+    {
+      "name": "Native action",
+      "kind": "button",
+      "description": "Illustrative browser translation of a native Button; iOS owns actual appearance and focus. Sign-in/retry/load-more/task-comment Reply request a 44 pt minimum height.",
+      "html": "<button class=\"ds-action\">Try again</button>",
+      "css": ".ds-action { font: inherit; color: Highlight; min-height: 44px; } .ds-action:hover { text-decoration: underline; } .ds-action:focus-visible { outline: auto; } .ds-action:active { opacity: .7; }"
+    },
+    {
+      "name": "Native text field",
+      "kind": "input",
+      "description": "Illustrative browser translation of a native TextField inside Form; native geometry, keyboard and focus are system-owned.",
+      "html": "<label class=\"ds-field\">Asset name <input aria-label=\"Asset name\" placeholder=\"Asset name (required)\"></label>",
+      "css": ".ds-field { font: -apple-system-body; color: CanvasText; } .ds-field input { font: inherit; color: CanvasText; background: Field; } .ds-field input:hover { border-color: Highlight; } .ds-field input:focus-visible { outline: auto; }"
+    },
+    {
+      "name": "Asset navigation",
+      "kind": "nav",
+      "description": "Illustrative browser translation of NavigationLink; actual iPhone push and balanced iPad split are provided by NavigationSplitView.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Asset navigation\"><a href=\"#asset-details\">Asset details</a></nav>",
+      "css": ".ds-nav { font: -apple-system-body; } .ds-nav a { color: LinkText; } .ds-nav a:hover { text-decoration-thickness: 2px; } .ds-nav a:focus-visible { outline: auto; } .ds-nav a:active { opacity: .7; }"
+    },
+    {
+      "name": "Workspace navigation",
+      "kind": "nav",
+      "description": "Illustrative browser translation of the shared Assets/Projects/Vendors TabView. Each native tab owns a balanced NavigationSplitView; the platform owns tab appearance, compact push navigation and iPad adaptation.",
+      "html": "<nav class=\"ds-workspace-nav\" aria-label=\"Workspace\"><a href=\"#assets\">Assets</a><a href=\"#projects\" aria-current=\"page\">Projects</a><a href=\"#vendors\">Vendors</a></nav>",
+      "css": ".ds-workspace-nav { display: flex; gap: 14px; font: -apple-system-body; } .ds-workspace-nav a { color: LinkText; } .ds-workspace-nav [aria-current] { font-weight: 600; } .ds-workspace-nav a:hover { text-decoration-thickness: 2px; } .ds-workspace-nav a:focus-visible { outline: auto; } .ds-workspace-nav a:active { opacity: .7; }"
+    },
+    {
+      "name": "Asset row",
+      "kind": "custom",
+      "refersTo": "asset-row",
+      "description": "Illustrative text hierarchy from AssetRow, without duplicating SF Symbols in the browser. Native text styles and list selection remain authoritative.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-id\">EQ-1042</span><strong>Excavator</strong><span>Available</span><span>North yard</span></div>",
+      "css": ".ds-row { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; color: CanvasText; font: -apple-system-body; } .ds-id { font: -apple-system-caption1; font-weight: 600; }"
+    },
+    {
+      "name": "Status label",
+      "kind": "custom",
+      "refersTo": "status-label",
+      "description": "Illustrative status structure using original inline SVG, not an SF Symbol export. Native implementation uses caption/medium, primary text and semantic green/blue/orange/red/secondary only on the icon. Browser green is a preview approximation.",
+      "html": "<span class=\"ds-status\"><svg aria-hidden=\"true\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"7\" fill=\"currentColor\"/><path d=\"m4 8 3 3 5-6\" fill=\"none\" stroke=\"Canvas\" stroke-width=\"1.5\"/></svg>Available</span>",
+      "css": ".ds-status { display: inline-flex; align-items: baseline; color: CanvasText; font: -apple-system-caption1; font-weight: 500; } .ds-status svg { color: green; align-self: center; }"
+    },
+    {
+      "name": "Vendor row",
+      "kind": "custom",
+      "description": "Illustrative company-first hierarchy from VendorRow. Reuses the existing native row geometry and system typography; activity is text plus an SF Symbol, without a custom status color. Browser preview omits the decorative SF Symbol.",
+      "html": "<div class=\"ds-vendor-row\"><strong>Northline Electrical</strong><span class=\"ds-vendor-contact\">Jordan Lee</span><span class=\"ds-vendor-meta\">Electrical</span><span class=\"ds-vendor-meta\">Active</span></div>",
+      "css": ".ds-vendor-row { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; color: CanvasText; font: -apple-system-body; } .ds-vendor-contact { font: -apple-system-subheadline; } .ds-vendor-meta { font: -apple-system-caption1; }"
+    },
+    {
+      "name": "Vendor contact links",
+      "kind": "custom",
+      "description": "Illustrative translation of native ContactLink. Phone, email and website labels wrap; native SF Symbols identify the action. Invalid website destinations remain selectable text in the implementation.",
+      "html": "<div class=\"ds-contact-links\"><a href=\"tel:+15550101000\">+1 555 010 1000</a><a href=\"mailto:contact@example.com\">contact@example.com</a></div>",
+      "css": ".ds-contact-links { display: flex; flex-direction: column; gap: 6px; font: -apple-system-body; } .ds-contact-links a { color: LinkText; overflow-wrap: anywhere; } .ds-contact-links a:hover { text-decoration-thickness: 2px; } .ds-contact-links a:focus-visible { outline: auto; } .ds-contact-links a:active { opacity: .7; }"
+    },
+    {
+      "name": "Vendor comment composer",
+      "kind": "input",
+      "description": "Illustrative translation of the native TextEditor in the Message Form section, with a local 140 pt minimum height and focus on appearance. Native Cancel/Post toolbar, privacy toggle, reply context and keyboard behavior remain system-owned; this preview is not a layout contract.",
+      "html": "<label class=\"ds-comment-composer\">Message<textarea aria-label=\"Message\"></textarea></label>",
+      "css": ".ds-comment-composer { display: flex; flex-direction: column; font: -apple-system-body; color: CanvasText; } .ds-comment-composer textarea { font: inherit; color: CanvasText; background: Field; min-height: 140px; } .ds-comment-composer textarea:hover { border-color: Highlight; } .ds-comment-composer textarea:focus-visible { outline: auto; }"
+    },
+    {
+      "name": "Project row",
+      "kind": "custom",
+      "description": "Illustrative name-first hierarchy from ProjectRow. Reuses native directory geometry and text styles, with location, shared symbol-and-text status, task completion and a calendar due date. The preview omits decorative SF Symbols and is not simulator evidence.",
+      "html": "<div class=\"ds-project-row\"><strong>Riverside renovation</strong><span class=\"ds-project-location\">Portland, OR</span><span class=\"ds-project-status\">Active</span><span class=\"ds-project-meta\">3 of 8 tasks complete</span><span class=\"ds-project-meta\">Due Nov 30, 2026</span></div>",
+      "css": ".ds-project-row { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; color: CanvasText; font: -apple-system-body; } .ds-project-location { font: -apple-system-subheadline; } .ds-project-status { font: -apple-system-caption1; font-weight: 500; } .ds-project-meta { font: -apple-system-caption1; }"
+    },
+    {
+      "name": "Project Gantt timeline",
+      "kind": "custom",
+      "description": "Illustrative semantic preview, not a simulator capture or native layout contract. Standard native layout fixes the 146/220 pt work column beside a horizontally scrolling bounded Weeks/Months/Year plot. Accessibility text sizes replace it with full-width names, kind/status/date summaries and compact per-item plots. Bars use planned dates with original-duration progress clipped to the window; task due dates are circles and milestone targets are diamonds. Invalid dates remain Unscheduled. The real screen supplies native period controls, options and detail sheets; preview colors approximate system chart tints.",
+      "html": "<div class=\"ds-gantt\"><p class=\"ds-gantt-caption\">Weeks · Nov 9–Dec 20, 2026 · Illustrative sample</p><div class=\"ds-gantt-layout\"><div class=\"ds-gantt-labels\"><button type=\"button\"><strong>Site preparation</strong><span>Schedule · In progress</span><span>Nov 9–20, 2026 · 50% complete</span></button><button type=\"button\"><strong>Safety review</strong><span>Task due · To do</span><span>Due Nov 23, 2026</span></button><button type=\"button\"><strong>Site handover</strong><span>Milestone · Pending</span><span>Dec 7, 2026</span></button></div><div class=\"ds-gantt-scroll\" tabindex=\"0\" aria-label=\"Illustrative timeline; dates and progress are also listed with each work item\"><div class=\"ds-gantt-plot\" aria-hidden=\"true\"><div class=\"ds-gantt-track\"><span class=\"ds-gantt-bar\"><span></span></span></div><div class=\"ds-gantt-track\"><svg class=\"ds-gantt-task\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><circle cx=\"8\" cy=\"8\" r=\"6\" fill=\"currentColor\"/></svg></div><div class=\"ds-gantt-track\"><svg class=\"ds-gantt-milestone\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><path d=\"M8 1 15 8 8 15 1 8Z\" fill=\"currentColor\"/></svg></div></div></div></div><p class=\"ds-gantt-caption\">Outlined bar: planned dates. Solid fill: reported progress. Circle: task due. Diamond: milestone.</p></div>",
+      "css": ".ds-gantt { font: -apple-system-body; color: CanvasText; background: Canvas; } .ds-gantt-caption { font: -apple-system-caption1; } .ds-gantt-layout { display: grid; grid-template-columns: 146px minmax(0, 1fr); } .ds-gantt-labels button { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 88px; width: 100%; padding: 8px 12px; text-align: left; color: CanvasText; background: Canvas; border: 0; border-bottom: 1px solid GrayText; font: inherit; } .ds-gantt-labels span { font: -apple-system-caption1; } .ds-gantt-labels button:hover { background: ButtonFace; } .ds-gantt-labels button:focus-visible, .ds-gantt-scroll:focus-visible { outline: auto; } .ds-gantt-labels button:active { opacity: .7; } .ds-gantt-scroll { overflow-x: auto; } .ds-gantt-plot { width: 588px; color: Highlight; } .ds-gantt-track { position: relative; height: 104px; border-bottom: 1px solid GrayText; background: repeating-linear-gradient(to right, transparent 0, transparent 97px, GrayText 98px); } .ds-gantt-bar { position: absolute; top: 40px; left: 0; width: 166px; height: 22px; border: 1px solid Highlight; border-radius: 5px; background: color-mix(in srgb, Highlight 20%, Canvas); overflow: hidden; } .ds-gantt-bar span { display: block; width: 50%; height: 100%; background: Highlight; } .ds-gantt-task, .ds-gantt-milestone { position: absolute; top: 43px; } .ds-gantt-task { left: 195px; } .ds-gantt-milestone { left: 391px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Modern native asset work",
+    "overview": "BuildFlo for iOS follows the user-pinned direction “modern design, native ui.” Native SwiftUI supplies the structure and interaction; BuildFlo’s blue identity appears through the system blue tint and an original blue asset-cube app icon. This is a code-led extension of the existing identity, with no concept seed or approved visual comp.\n\nEquipment identifiers, readable names and status words carry the asset hierarchy. Vendor rows lead with the company name, followed by contact, trade and activity. Project rows lead with the project name, then location, status, task completion and due date. The project timeline keeps work names and calendar dates readable beside planned spans and distinct due-date markers. Grouped surfaces, restrained metadata and focused sheets keep the directories familiar on iPhone and iPad. The system described here belongs only to apps/ios; the web design system remains separate.",
+    "keyCharacteristics": [
+      "Native Assets, Projects and Vendors tabs, grouped lists and focused forms.",
+      "System text styles, semantic colors and SF Symbols.",
+      "Equipment identifier above the asset name; project and company names lead their directory rows.",
+      "Adaptive iPhone hierarchy and iPad list/detail split."
+    ],
+    "rules": [
+      {
+        "name": "The Readable Status Rule",
+        "body": "Status words stay in `.primary`; only the status icon receives its semantic color. The words carry meaning independently of color.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "Do use SwiftUI text styles so Dynamic Type remains active.",
+      "Do keep status words in .primary and apply semantic status color to the icon.",
+      "Do retain the identifier-first asset hierarchy, name-first project hierarchy, company-first vendor hierarchy and descriptive accessibility labels.",
+      "Do use system forms, pickers, sheets and confirmation dialogs for their existing jobs.",
+      "Do preserve system light/dark appearance and let native navigation govern adaptive layout."
+    ],
+    "donts": [
+      "Don’t replace semantic system colors with the app-icon RGB value.",
+      "Don’t communicate asset status through color alone.",
+      "Don’t introduce fixed text sizes, bespoke navigation bars or custom card shadows into these native patterns.",
+      "Don’t treat HTML documentation previews as simulator evidence or native layout specifications."
+    ]
+  }
+}
